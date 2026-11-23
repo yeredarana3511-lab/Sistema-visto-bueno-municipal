@@ -88,13 +88,79 @@
                             </span>
                         </td>
                         <td class="text-end pe-3">
-                            <a th:href="@{'/plantillas/editar/' + ${dep.id}}" class="btn btn-tonala-primary btn-sm">
-                                <i class="bi bi-pencil-square me-1"></i> Editar Plantilla HTML
-                            </a>
+                            <div class="btn-group btn-group-sm">
+                                <a th:href="@{'/plantillas/descargar-word/' + ${dep.id}}" class="btn btn-outline-primary" title="Descargar plantilla en formato Word (.docx)">
+                                    <i class="bi bi-file-earmark-word-fill me-1"></i> Word (.docx)
+                                </a>
+                                <a th:href="@{'/plantillas/editar/' + ${dep.id}}" class="btn btn-tonala-primary" title="Configurar y editar plantilla">
+                                    <i class="bi bi-pencil-square me-1"></i> Editar Formato
+                                </a>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Módulo de Configuración de Firma Digital del Director de Padrón y Licencias -->
+    <div class="card card-tonala shadow-sm mt-4">
+        <div class="card-header card-header-tonala d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-pen-fill me-2"></i>Firma Digital Oficial del Director de Padrón y Licencias</span>
+            <span class="badge" style="background-color: #c59b27; color: #212529;">Firma Institucional Permanente</span>
+        </div>
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-4 text-center border-end">
+                    <p class="text-secondary small fw-bold mb-2">VISTA PREVIA DE FIRMA DIGITAL REGISTRADA:</p>
+                    <div class="p-3 border rounded bg-white shadow-sm d-inline-block">
+                        <img th:src="@{${rutaFirma}}" alt="Firma Director de Padrón y Licencias" style="max-height: 80px; width: auto;" class="img-fluid">
+                    </div>
+                    <div class="mt-2">
+                        <strong class="d-block small text-dark" th:text="${nombreDirector}">Lic. Director</strong>
+                        <span class="small text-muted" th:text="${cargoDirector}">Director de Padrón y Licencias</span>
+                    </div>
+                    <span th:if="${firmaActiva}" class="badge bg-success mt-2">
+                        <i class="bi bi-check-circle me-1"></i> Firma Activa en Oficios y Correos
+                    </span>
+                    <span th:if="${!firmaActiva}" class="badge bg-secondary mt-2">
+                        <i class="bi bi-dash-circle me-1"></i> Firma Desactivada
+                    </span>
+                </div>
+                <div class="col-lg-8">
+                    <div class="alert alert-info py-2 small mb-3 border-0" style="background-color: #f0f7ff;">
+                        <i class="bi bi-info-circle-fill me-1 text-primary"></i>
+                        <strong>Firma Fija y Permanente:</strong> Esta firma se estampa automáticamente en todos los oficios oficiales generados, impresos y correos electrónicos enviados a las dependencias. Si cambia de administración o titular, solo actualice aquí y el cambio se aplicará a todos los trámites futuros sin necesidad de subir la imagen repetidamente.
+                    </div>
+                    <form th:action="@{/configuracion-firma/guardar}" method="post" enctype="multipart/form-data">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="nombreDirector" class="form-label small fw-semibold">Nombre del Titular / Director(a):</label>
+                                <input type="text" id="nombreDirector" name="nombreDirector" class="form-control form-control-sm" th:value="${nombreDirector}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cargoDirector" class="form-label small fw-semibold">Cargo Oficial:</label>
+                                <input type="text" id="cargoDirector" name="cargoDirector" class="form-control form-control-sm" th:value="${cargoDirector}" required>
+                            </div>
+                            <div class="col-md-8">
+                                <label for="archivoFirma" class="form-label small fw-semibold">Cargar Nueva Imagen de Firma (PNG transparente o JPG):</label>
+                                <input type="file" id="archivoFirma" name="archivoFirma" class="form-control form-control-sm" accept="image/png,image/jpeg">
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="firmaActiva" name="firmaActiva" value="true" th:checked="${firmaActiva}">
+                                    <label class="form-check-label small fw-bold" for="firmaActiva">Activar Firma</label>
+                                </div>
+                            </div>
+                            <div class="col-12 text-end">
+                                <button type="submit" class="btn btn-tonala-primary btn-sm px-4">
+                                    <i class="bi bi-check2-circle me-1"></i> Guardar Configuración de Firma
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 

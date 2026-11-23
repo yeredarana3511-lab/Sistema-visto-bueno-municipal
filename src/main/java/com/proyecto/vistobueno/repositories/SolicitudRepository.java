@@ -11,4 +11,5 @@ import java.util.Optional;
 public interface SolicitudRepository extends JpaRepository<Solicitud, String> {
     List<Solicitud> findAllByOrderByFechaRegistroDesc();
     List<Solicitud> findByEstadoOrderByFechaRegistroDesc(String estado);
+    Optional<Solicitud> findByFolioSolicitud(String folioSolicitud);
 }

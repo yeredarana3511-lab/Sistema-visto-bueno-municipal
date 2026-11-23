@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class OficioService {
@@ -41,6 +42,12 @@ public class OficioService {
 
     @Autowired
     private SolicitudOficioRepository solicitudOficioRepository;
+
+    @Autowired(required = false)
+    private com.proyecto.vistobueno.repositories.SolicitudRepository solicitudRepository;
+
+    @Autowired(required = false)
+    private ConfiguracionInstitucionalService configService;
 
     @Autowired(required = false)
     private DiaInhabilRepository diaInhabilRepository;
@@ -121,10 +128,37 @@ public class OficioService {
                 if (mimeMessage != null) {
                     MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
                     helper.setTo(destinatario);
-                    helper.setSubject("H. Ayuntamiento de Tonalá - Oficio de Visto Bueno: " + folioOficio);
+
+                    // Buscar datos complementarios del oficio y solicitud vinculada
+                    String folioSolicitudTexto = "SOL-TRÁMITE";
+                    String razonSocialTexto = "Establecimiento Solicitante";
+                    String nombreDepTexto = "Dependencia Municipal";
+
+                    try {
+                        Optional<Oficio> ofOpt = oficioRepository.findByFolioOficio(folioOficio);
+                        if (ofOpt.isPresent()) {
+                            Oficio of = ofOpt.get();
+                            if (of.getDependencia() != null) {
+                                nombreDepTexto = of.getDependencia().getNombre();
+                            }
+                            Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findByOficioId(of.getId());
+                            if (vinculoOpt.isPresent() && solicitudRepository != null) {
+                                folioSolicitudTexto = vinculoOpt.get().getFolioSolicitud();
+                                Optional<com.proyecto.vistobueno.entities.Solicitud> solOpt = solicitudRepository.findByFolioSolicitud(folioSolicitudTexto);
+                                if (solOpt.isPresent() && solOpt.get().getEstablecimiento() != null) {
+                                    razonSocialTexto = solOpt.get().getEstablecimiento().getRazonSocial();
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+
+                    helper.setSubject("H. Ayuntamiento de Tonalá - Oficio [" + folioOficio + "] para Solicitud [" + folioSolicitudTexto + "]");
                     helper.setFrom(correoRemitente, "Gobierno de Tonalá - Visto Bueno");
 
-                    String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 650px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
+                    String dirNombre = (configService != null) ? configService.getNombreDirector() : "Lic. Roberto Carlos Morales Gómez";
+                    String dirCargo = (configService != null) ? configService.getCargoDirector() : "Director de Padrón, Licencias y Visto Bueno Municipal";
+
+                    String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 680px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
                             + "<div style=\"background-color: #ffffff; text-align: center; padding: 14px 20px; border-bottom: 2px solid #c59b27;\">"
                             + "<img src=\"cid:logoTonala\" alt=\"Gobierno de Tonalá - Ciudad de la Transformación\" style=\"max-height: 60px; width: auto;\" />"
                             + "</div>"
@@ -133,11 +167,23 @@ public class OficioService {
                             + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #f8fafc;\">COORDINACIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</p>"
                             + "</div>"
                             + "<div style=\"padding: 24px; color: #212529; line-height: 1.6;\">"
-                            + "<div style=\"background: #f8f9fa; border-left: 4px solid #822828; padding: 10px 14px; margin-bottom: 18px;\">"
-                            + "<strong style=\"color: #822828;\">OFICIO OFICIAL:</strong> <span>" + folioOficio + "</span>"
+                            + "<div style=\"background: #f8f9fa; border-left: 4px solid #822828; padding: 12px 16px; margin-bottom: 18px;\">"
+                            + "<table style=\"width: 100%; border-collapse: collapse; font-size: 13px;\">"
+                            + "<tr><td style=\"width: 44%; padding: 3px 0; color: #555;\"><strong>FOLIO DE OFICIO OFICIAL:</strong></td><td style=\"padding: 3px 0; font-weight: bold; color: #822828; font-size: 15px;\">" + folioOficio + "</td></tr>"
+                            + "<tr><td style=\"padding: 3px 0; color: #555;\"><strong>EXPEDIENTE / SOLICITUD:</strong></td><td style=\"padding: 3px 0; font-weight: bold; color: #212529;\">" + folioSolicitudTexto + "</td></tr>"
+                            + "<tr><td style=\"padding: 3px 0; color: #555;\"><strong>DEPENDENCIA DESTINATARIA:</strong></td><td style=\"padding: 3px 0; color: #212529;\">" + nombreDepTexto + "</td></tr>"
+                            + "<tr><td style=\"padding: 3px 0; color: #555;\"><strong>ESTABLECIMIENTO SOLICITANTE:</strong></td><td style=\"padding: 3px 0; color: #212529;\">" + razonSocialTexto + "</td></tr>"
+                            + "</table>"
                             + "</div>"
                             + "<div style=\"background: #ffffff; border: 1px solid #dee2e6; border-radius: 4px; padding: 16px; margin: 15px 0;\">"
                             + contenidoDocumento
+                            + "</div>"
+                            + "<div style=\"text-align: center; margin-top: 30px; border-top: 1px dashed #dee2e6; padding-top: 18px;\">"
+                            + "<p style=\"margin: 0 0 4px; font-weight: bold; font-size: 12px; color: #495057;\">ATENTAMENTE</p>"
+                            + "<img src=\"cid:firmaDirector\" alt=\"Firma Digital Oficial\" style=\"max-height: 70px; width: auto; margin: 4px 0;\" />"
+                            + "<p style=\"margin: 4px 0 0; font-weight: bold; color: #212529; font-size: 13px;\">" + dirNombre + "</p>"
+                            + "<p style=\"margin: 2px 0 0; font-size: 11px; color: #6c757d;\">" + dirCargo + "</p>"
+                            + "<p style=\"margin: 2px 0 0; font-size: 10px; color: #822828; font-weight: 600;\">H. AYUNTAMIENTO CONSTITUCIONAL DE TONALÁ, JALISCO</p>"
                             + "</div>"
                             + "<div style=\"background-color: #f8f9fa; border-left: 4px solid #c59b27; padding: 10px; margin-top: 20px; font-size: 11px; color: #6c757d;\">"
                             + "<strong>Aviso Legal Institucional:</strong> Documento oficial emitido a través del Sistema de Visto Bueno Municipal del H. Ayuntamiento Constitucional de Tonalá, Jalisco. La confirmación de aceptación en el servidor de correo Gmail no garantiza la entrega ni la lectura final por parte del destinatario."
@@ -157,6 +203,16 @@ public class OficioService {
                             helper.addInline("logoTonala", logoRes, "image/png");
                         } catch (Exception ex) {
                             log.debug("Aviso al adjuntar logo inline: {}", ex.getMessage());
+                        }
+                    }
+
+                    // Adjuntar imagen inline de la firma digital oficial
+                    org.springframework.core.io.ClassPathResource firmaRes = new org.springframework.core.io.ClassPathResource("static/images/firma_director.png");
+                    if (firmaRes.exists() && (configService == null || configService.isFirmaActiva())) {
+                        try {
+                            helper.addInline("firmaDirector", firmaRes, "image/png");
+                        } catch (Exception ex) {
+                            log.debug("Aviso al adjuntar firma inline: {}", ex.getMessage());
                         }
                     }
 
@@ -190,56 +246,86 @@ public class OficioService {
         }
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setTo(destinatario.trim());
-            helper.setSubject("H. Ayuntamiento de Tonalá - Resolución de Visto Bueno: " + folioSolicitud);
-            helper.setFrom(correoRemitente, "Gobierno de Tonalá - Dictamen Oficial");
+            if (mimeMessage != null) {
+                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+                helper.setTo(destinatario.trim());
+                helper.setSubject("H. Ayuntamiento de Tonalá - Dictamen Oficial de Visto Bueno: " + folioSolicitud);
+                helper.setFrom(correoRemitente, "Gobierno de Tonalá - Dictamen Oficial");
 
-            String colorBadge = "APROBADO".equalsIgnoreCase(decision) ? "#198754" : "#dc3545";
-            String decisionTexto = "APROBADO".equalsIgnoreCase(decision) ? "DICTAMEN FAVORABLE / APROBADO" : "DICTAMEN NO FAVORABLE / RECHAZADO";
+                String colorBadge = "APROBADO".equalsIgnoreCase(decision) ? "#198754" : "#dc3545";
+                String decisionTexto = "APROBADO".equalsIgnoreCase(decision) ? "DICTAMEN FAVORABLE / APROBADO" : "DICTAMEN NO FAVORABLE / RECHAZADO";
 
-            String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 650px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
-                    + "<div style=\"background-color: #ffffff; text-align: center; padding: 14px 20px; border-bottom: 2px solid #c59b27;\">"
-                    + "<img src=\"cid:logoTonala\" alt=\"Gobierno de Tonalá - Ciudad de la Transformación\" style=\"max-height: 60px; width: auto;\" />"
-                    + "</div>"
-                    + "<div style=\"background-color: #822828; color: #ffffff; padding: 16px 24px; text-align: center;\">"
-                    + "<h2 style=\"margin: 0; font-size: 20px; letter-spacing: 1px;\">GOBIERNO DE TONALÁ, JALISCO</h2>"
-                    + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #f8fafc;\">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</p>"
-                    + "</div>"
-                    + "<div style=\"padding: 24px; color: #212529; line-height: 1.6;\">"
-                    + "<h3 style=\"color: #822828; margin-top: 0; border-bottom: 2px solid #e9ecef; padding-bottom: 8px;\">NOTIFICACIÓN OFICIAL DE RESOLUCIÓN</h3>"
-                    + "<p>Por medio del presente, se hace de su conocimiento el resultado del análisis y evaluación técnica emitido por la Coordinación de Supervisión del H. Ayuntamiento de Tonalá:</p>"
-                    + "<table style=\"width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 14px;\">"
-                    + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold; width: 38%;\">Folio de Solicitud:</td><td style=\"padding: 8px 12px;\"><strong>" + folioSolicitud + "</strong></td></tr>"
-                    + "<tr><td style=\"padding: 8px 12px; font-weight: bold;\">Establecimiento:</td><td style=\"padding: 8px 12px;\">" + (razonSocial != null ? razonSocial : "Establecimiento Solicitante") + "</td></tr>"
-                    + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold;\">Sentido del Dictamen:</td><td style=\"padding: 8px 12px;\"><span style=\"display: inline-block; padding: 4px 12px; border-radius: 4px; font-weight: bold; color: #ffffff; background-color: " + colorBadge + ";\">" + decisionTexto + "</span></td></tr>"
-                    + "<tr><td style=\"padding: 8px 12px; font-weight: bold;\">Observaciones Oficiales:</td><td style=\"padding: 8px 12px;\">" + (observaciones != null && !observaciones.isBlank() ? observaciones : "Sin observaciones adicionales.") + "</td></tr>"
-                    + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold;\">Fecha de Emisión:</td><td style=\"padding: 8px 12px;\">" + LocalDate.now() + "</td></tr>"
-                    + "</table>"
-                    + "<div style=\"background-color: #f8f9fa; border-left: 4px solid #c59b27; padding: 10px; margin-top: 20px; font-size: 11px; color: #6c757d;\">"
-                    + "<strong>Aviso Legal Institucional:</strong> Notificación generada de conformidad con el Reglamento de Comercio y Servicios del Municipio de Tonalá, Jalisco. La confirmación de aceptación en el servidor de correo Gmail no garantiza la entrega ni la lectura final por parte del destinatario."
-                    + "</div>"
-                    + "</div>"
-                    + "<div style=\"background-color: #212529; color: #ffffff; padding: 12px; text-align: center; font-size: 11px;\">"
-                    + "H. Ayuntamiento Constitucional de Tonalá, Jalisco &bull; Calle Hidalgo #21, Tonalá Centro &bull; Tel. (33) 3586 6000"
-                    + "</div>"
-                    + "</div>";
+                String dirNombre = (configService != null) ? configService.getNombreDirector() : "Lic. Roberto Carlos Morales Gómez";
+                String dirCargo = (configService != null) ? configService.getCargoDirector() : "Director de Padrón, Licencias y Visto Bueno Municipal";
 
-            helper.setText(htmlBody, true);
+                String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 680px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
+                        + "<div style=\"background-color: #ffffff; text-align: center; padding: 14px 20px; border-bottom: 2px solid #c59b27;\">"
+                        + "<img src=\"cid:logoTonala\" alt=\"Gobierno de Tonalá - Ciudad de la Transformación\" style=\"max-height: 60px; width: auto;\" />"
+                        + "</div>"
+                        + "<div style=\"background-color: #822828; color: #ffffff; padding: 16px 24px; text-align: center;\">"
+                        + "<h2 style=\"margin: 0; font-size: 20px; letter-spacing: 1px;\">GOBIERNO DE TONALÁ, JALISCO</h2>"
+                        + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #f8fafc;\">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</p>"
+                        + "</div>"
+                        + "<div style=\"padding: 24px; color: #212529; line-height: 1.6;\">"
+                        + "<h3 style=\"color: #822828; margin-top: 0; border-bottom: 2px solid #e9ecef; padding-bottom: 8px;\">NOTIFICACIÓN OFICIAL DE RESOLUCIÓN</h3>"
+                        + "<p>Por medio del presente, se hace de su conocimiento el resultado del análisis y evaluación técnica emitido por la Coordinación de Supervisión del H. Ayuntamiento de Tonalá:</p>"
+                        + "<table style=\"width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 14px;\">"
+                        + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold; width: 38%;\">Folio de Solicitud:</td><td style=\"padding: 8px 12px;\"><strong style=\"color: #822828; font-size: 15px;\">" + folioSolicitud + "</strong></td></tr>"
+                        + "<tr><td style=\"padding: 8px 12px; font-weight: bold;\">Establecimiento:</td><td style=\"padding: 8px 12px;\">" + (razonSocial != null ? razonSocial : "Establecimiento Solicitante") + "</td></tr>"
+                        + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold;\">Sentido del Dictamen:</td><td style=\"padding: 8px 12px;\"><span style=\"display: inline-block; padding: 4px 12px; border-radius: 4px; font-weight: bold; color: #ffffff; background-color: " + colorBadge + ";\">" + decisionTexto + "</span></td></tr>"
+                        + "<tr><td style=\"padding: 8px 12px; font-weight: bold;\">Observaciones Oficiales:</td><td style=\"padding: 8px 12px;\">" + (observaciones != null && !observaciones.isBlank() ? observaciones : "Sin observaciones adicionales.") + "</td></tr>"
+                        + "<tr style=\"background: #f8f9fa;\"><td style=\"padding: 8px 12px; font-weight: bold;\">Fecha de Emisión:</td><td style=\"padding: 8px 12px;\">" + LocalDate.now() + "</td></tr>"
+                        + "</table>"
+                        + "<div style=\"text-align: center; margin-top: 30px; border-top: 1px dashed #dee2e6; padding-top: 18px;\">"
+                        + "<p style=\"margin: 0 0 4px; font-weight: bold; font-size: 12px; color: #495057;\">ATENTAMENTE</p>"
+                        + "<img src=\"cid:firmaDirector\" alt=\"Firma Digital Oficial\" style=\"max-height: 70px; width: auto; margin: 4px 0;\" />"
+                        + "<p style=\"margin: 4px 0 0; font-weight: bold; color: #212529; font-size: 13px;\">" + dirNombre + "</p>"
+                        + "<p style=\"margin: 2px 0 0; font-size: 11px; color: #6c757d;\">" + dirCargo + "</p>"
+                        + "<p style=\"margin: 2px 0 0; font-size: 10px; color: #822828; font-weight: 600;\">H. AYUNTAMIENTO CONSTITUCIONAL DE TONALÁ, JALISCO</p>"
+                        + "</div>"
+                        + "<div style=\"background-color: #f8f9fa; border-left: 4px solid #c59b27; padding: 10px; margin-top: 20px; font-size: 11px; color: #6c757d;\">"
+                        + "<strong>Aviso Legal Institucional:</strong> Notificación generada de conformidad con el Reglamento de Comercio y Servicios del Municipio de Tonalá, Jalisco. La confirmación de aceptación en el servidor de correo Gmail no garantiza la entrega ni la lectura final por parte del destinatario."
+                        + "</div>"
+                        + "</div>"
+                        + "<div style=\"background-color: #212529; color: #ffffff; padding: 12px; text-align: center; font-size: 11px;\">"
+                        + "H. Ayuntamiento Constitucional de Tonalá, Jalisco &bull; Calle Hidalgo #21, Tonalá Centro &bull; Tel. (33) 3586 6000"
+                        + "</div>"
+                        + "</div>";
 
-            // Adjuntar imagen inline del logotipo oficial
-            org.springframework.core.io.ClassPathResource logoRes = new org.springframework.core.io.ClassPathResource("static/images/logo-tonala.png");
-            if (logoRes.exists()) {
-                try {
-                    helper.addInline("logoTonala", logoRes, "image/png");
-                } catch (Exception ex) {
-                    log.debug("Aviso al adjuntar logo inline: {}", ex.getMessage());
+                helper.setText(htmlBody, true);
+
+                // Adjuntar imagen inline del logotipo oficial
+                org.springframework.core.io.ClassPathResource logoRes = new org.springframework.core.io.ClassPathResource("static/images/logo-tonala.png");
+                if (logoRes.exists()) {
+                    try {
+                        helper.addInline("logoTonala", logoRes, "image/png");
+                    } catch (Exception ex) {
+                        log.debug("Aviso al adjuntar logo inline: {}", ex.getMessage());
+                    }
                 }
-            }
 
-            mailSender.send(mimeMessage);
-            log.info("Dictamen de la solicitud {} enviado exitosamente a: {}", folioSolicitud, destinatario);
-            return true;
+                // Adjuntar imagen inline de la firma digital oficial
+                org.springframework.core.io.ClassPathResource firmaRes = new org.springframework.core.io.ClassPathResource("static/images/firma_director.png");
+                if (firmaRes.exists() && (configService == null || configService.isFirmaActiva())) {
+                    try {
+                        helper.addInline("firmaDirector", firmaRes, "image/png");
+                    } catch (Exception ex) {
+                        log.debug("Aviso al adjuntar firma inline: {}", ex.getMessage());
+                    }
+                }
+
+                mailSender.send(mimeMessage);
+                log.info("Dictamen de la solicitud {} enviado exitosamente a: {}", folioSolicitud, destinatario);
+                return true;
+            } else {
+                SimpleMailMessage mensaje = new SimpleMailMessage();
+                mensaje.setTo(destinatario.trim());
+                mensaje.setSubject("Dictamen Oficial de Visto Bueno: " + folioSolicitud);
+                mensaje.setText("Folio: " + folioSolicitud + "\nResolución: " + decision + "\nObservaciones: " + observaciones);
+                mensaje.setFrom(correoRemitente);
+                mailSender.send(mensaje);
+                return true;
+            }
         } catch (Exception e) {
             log.warn("Aviso SMTP al enviar dictamen a {}: {}. Verifique credenciales de Gmail en application.properties.", destinatario, e.getMessage());
             return false;
@@ -348,16 +434,17 @@ public class OficioService {
     }
 
     /**
-     * Registra la respuesta formal recibida de una dependencia y opcionalmente cierra el oficio.
+     * Registra la respuesta formal recibida de una dependencia (con sentido del dictamen) y opcionalmente cierra el oficio.
      */
     @Transactional
-    public Oficio registrarRespuesta(Long oficioId, String numeroRespuesta, String observaciones, boolean cerrarOficio) {
+    public Oficio registrarRespuesta(Long oficioId, String numeroRespuesta, String observaciones, boolean cerrarOficio, String sentidoRespuesta) {
         Oficio oficio = oficioRepository.findById(oficioId)
                 .orElseThrow(() -> new RuntimeException("Oficio no encontrado con ID: " + oficioId));
 
         oficio.setNumeroRespuesta(numeroRespuesta);
         oficio.setObservacionesRespuesta(observaciones);
         oficio.setFechaRespuesta(LocalDateTime.now());
+        oficio.setSentidoRespuesta((sentidoRespuesta != null && !sentidoRespuesta.isBlank()) ? sentidoRespuesta.toUpperCase() : "APROBADO");
 
         if (cerrarOficio) {
             oficio.setEstadoCierre(true);
@@ -365,6 +452,54 @@ public class OficioService {
         }
 
         return oficioRepository.save(oficio);
+    }
+
+    @Transactional
+    public Oficio registrarRespuesta(Long oficioId, String numeroRespuesta, String observaciones, boolean cerrarOficio) {
+        return registrarRespuesta(oficioId, numeroRespuesta, observaciones, cerrarOficio, "APROBADO");
+    }
+
+    /**
+     * Genera y despacha simultáneamente oficios a las 3 dependencias oficiales:
+     * 1. Ecología
+     * 2. Inspección y Reglamentos
+     * 3. Protección Civil y Bomberos
+     */
+    @Transactional
+    public List<Oficio> generarYEnviarATresDependencias(String folioSolicitud,
+                                                       String emailEco,
+                                                       String emailIns,
+                                                       String emailPC,
+                                                       String contenidoPersonalizado,
+                                                       LocalDate fechaInicio) {
+        List<Oficio> generated = new ArrayList<>();
+        List<Dependencia> dependencias = dependenciaRepository.findAll();
+        LocalDate inicio = (fechaInicio != null) ? fechaInicio : LocalDate.now();
+
+        for (Dependencia dep : dependencias) {
+            String emailDestino = null;
+            String nombreLower = dep.getNombre().toLowerCase();
+            if (nombreLower.contains("ecol")) {
+                emailDestino = (emailEco != null && !emailEco.isBlank()) ? emailEco.trim() : dep.getCorreoContacto();
+            } else if (nombreLower.contains("regla") || nombreLower.contains("inspec")) {
+                emailDestino = (emailIns != null && !emailIns.isBlank()) ? emailIns.trim() : dep.getCorreoContacto();
+            } else if (nombreLower.contains("protec") || nombreLower.contains("bomb")) {
+                emailDestino = (emailPC != null && !emailPC.isBlank()) ? emailPC.trim() : dep.getCorreoContacto();
+            } else {
+                emailDestino = dep.getCorreoContacto();
+            }
+
+            String contenidoFinal = (contenidoPersonalizado != null && !contenidoPersonalizado.isBlank())
+                    ? contenidoPersonalizado
+                    : (dep.getPlantillaHtml() != null && !dep.getPlantillaHtml().isBlank()
+                        ? dep.getPlantillaHtml()
+                        : "Por medio del presente oficio se solicita la emisión del Dictamen correspondiente para la emisión del Visto Bueno Municipal.");
+
+            Oficio of = generarYGuardarOficio(folioSolicitud, dep.getId(), contenidoFinal, emailDestino, inicio);
+            generated.add(of);
+        }
+
+        return generated;
     }
 
     /**

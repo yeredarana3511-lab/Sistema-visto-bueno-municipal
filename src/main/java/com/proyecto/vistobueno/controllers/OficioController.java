@@ -38,6 +38,12 @@ public class OficioController {
     @Autowired
     private com.proyecto.vistobueno.services.BitacoraAuditoriaService auditoriaService;
 
+    @Autowired(required = false)
+    private com.proyecto.vistobueno.repositories.ContactoCorreoRepository contactoCorreoRepository;
+
+    @Autowired(required = false)
+    private com.proyecto.vistobueno.services.ConfiguracionInstitucionalService configService;
+
     /**
      * Inicializa automáticamente las 3 dependencias oficiales al arrancar la aplicación si está vacía.
      */
@@ -65,6 +71,16 @@ public class OficioController {
         model.addAttribute("oficios", oficioService.obtenerResumenOficios());
         model.addAttribute("solicitudes", solicitudRepository.findAllByOrderByFechaRegistroDesc());
         model.addAttribute("fechaHoy", LocalDate.now());
+
+        if (contactoCorreoRepository != null) {
+            model.addAttribute("contactosCorreo", contactoCorreoRepository.findAllByOrderByAliasAsc());
+        }
+        if (configService != null) {
+            model.addAttribute("nombreDirector", configService.getNombreDirector());
+            model.addAttribute("cargoDirector", configService.getCargoDirector());
+            model.addAttribute("rutaFirma", configService.getRutaFirma());
+            model.addAttribute("firmaActiva", configService.isFirmaActiva());
+        }
 
         if (auth != null) {
             usuarioSistemaRepository.findByNumeroEmpleado(auth.getName())
@@ -136,6 +152,7 @@ public class OficioController {
     public String registrarRespuesta(
             @RequestParam("oficioId") Long oficioId,
             @RequestParam("numeroRespuesta") String numeroRespuesta,
+            @RequestParam(value = "sentidoRespuesta", defaultValue = "APROBADO") String sentidoRespuesta,
             @RequestParam(value = "observacionesRespuesta", required = false) String observaciones,
             @RequestParam(value = "cerrarOficio", defaultValue = "false") boolean cerrarOficio,
             jakarta.servlet.http.HttpServletRequest request,
@@ -151,7 +168,7 @@ public class OficioController {
         }
 
         try {
-            Oficio oficio = oficioService.registrarRespuesta(oficioId, numeroRespuesta, observaciones, cerrarOficio);
+            Oficio oficio = oficioService.registrarRespuesta(oficioId, numeroRespuesta, observaciones, cerrarOficio, sentidoRespuesta);
 
             com.proyecto.vistobueno.entities.Usuario usuario = (auth != null)
                     ? usuarioRepository.findByNumeroEmpleado(auth.getName()).orElse(null)
@@ -160,15 +177,63 @@ public class OficioController {
                     usuario,
                     "OFICIOS",
                     "REGISTRAR_RESPUESTA",
-                    "Respuesta registrada para oficio " + oficio.getFolioOficio() + ": " + numeroRespuesta + ". Cierre definitivo: " + cerrarOficio,
+                    "Respuesta registrada para oficio " + oficio.getFolioOficio() + " [" + sentidoRespuesta + "]: " + numeroRespuesta + ". Cierre definitivo: " + cerrarOficio,
                     request.getRemoteAddr()
             );
 
             redirectAttributes.addFlashAttribute("mensajeExito",
-                    "Respuesta registrada correctamente para el oficio " + oficio.getFolioOficio() + (cerrarOficio ? " (Seguimiento cerrado)." : "."));
+                    "Respuesta registrada correctamente para el oficio " + oficio.getFolioOficio() + " con sentido " + sentidoRespuesta + (cerrarOficio ? " (Seguimiento cerrado)." : "."));
         } catch (Exception e) {
             log.error("Error al registrar respuesta: {}", e.getMessage());
             redirectAttributes.addFlashAttribute("mensajeError", "Error al registrar respuesta: " + e.getMessage());
+        }
+
+        return "redirect:/oficios";
+    }
+
+    /**
+     * Genera y despacha simultáneamente oficios a las 3 dependencias oficiales (Ecología, Reglamentos y Protección Civil).
+     */
+    @PostMapping("/oficios/despacho-triple")
+    public String despacharATresDependencias(
+            @RequestParam("folioSolicitud") String folioSolicitud,
+            @RequestParam(value = "emailEco", required = false) String emailEco,
+            @RequestParam(value = "emailIns", required = false) String emailIns,
+            @RequestParam(value = "emailPC", required = false) String emailPC,
+            @RequestParam(value = "contenidoDoc", required = false) String contenidoDoc,
+            @RequestParam(value = "fechaInicioConteo", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicioConteo,
+            jakarta.servlet.http.HttpServletRequest request,
+            org.springframework.security.core.Authentication auth,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            if (folioSolicitud == null || folioSolicitud.trim().isEmpty()) {
+                redirectAttributes.addFlashAttribute("mensajeError", "El folio de la solicitud es obligatorio.");
+                return "redirect:/oficios";
+            }
+
+            LocalDate inicio = (fechaInicioConteo != null) ? fechaInicioConteo : LocalDate.now();
+            List<Oficio> generados = oficioService.generarYEnviarATresDependencias(
+                    folioSolicitud.trim(), emailEco, emailIns, emailPC, contenidoDoc, inicio);
+
+            com.proyecto.vistobueno.entities.Usuario usuario = (auth != null)
+                    ? usuarioRepository.findByNumeroEmpleado(auth.getName()).orElse(null)
+                    : null;
+            auditoriaService.registrar(
+                    usuario,
+                    "OFICIOS",
+                    "DESPACHO_TRIPLE",
+                    "Despacho simultáneo a 3 dependencias para solicitud " + folioSolicitud + " (" + generados.size() + " oficios)",
+                    request.getRemoteAddr()
+            );
+
+            redirectAttributes.addFlashAttribute("mensajeExito",
+                    "¡Se generaron y despacharon exitosamente los 3 oficios oficiales a Ecología, Inspección y Reglamentos, y Protección Civil para el expediente " + folioSolicitud + "!");
+
+        } catch (Exception e) {
+            log.error("Error al despachar a las 3 dependencias: {}", e.getMessage(), e);
+            redirectAttributes.addFlashAttribute("mensajeError", "Error al despachar oficios: " + e.getMessage());
         }
 
         return "redirect:/oficios";

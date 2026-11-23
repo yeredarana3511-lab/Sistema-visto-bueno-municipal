@@ -38,12 +38,59 @@
         </div>
     </div>
 
+    <!-- Mensajes Flash -->
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i><strong>Éxito:</strong> <span th:text="${mensajeExito}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i><strong>Atención:</strong> <span th:text="${mensajeError}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Módulo de Edición Segura en Microsoft Word (.docx) -->
+    <div class="card card-tonala shadow-sm mb-4 border-2" style="border-color: #2b579a !important;">
+        <div class="card-header text-white d-flex justify-content-between align-items-center" style="background-color: #2b579a;">
+            <div>
+                <i class="bi bi-file-earmark-word-fill me-2 fs-5"></i>
+                <strong class="fs-6">Edición Asistida en Documento Word (.docx) — Recomendado para evitar errores humanos de código</strong>
+            </div>
+            <span class="badge bg-light text-primary fw-bold">Sin tocar HTML</span>
+        </div>
+        <div class="card-body p-4 bg-white">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-7">
+                    <h5 class="fw-bold mb-1" style="color: #2b579a;">Modifique la plantilla directamente en Word</h5>
+                    <p class="small text-secondary mb-3">
+                        Para evitar borrar por equivocación etiquetas o código del sistema, puede descargar el oficio generado en formato <strong>Word (.docx)</strong>, editarlo en su computadora como cualquier documento normal y volver a subirlo aquí. El sistema absorberá los cambios automáticamente.
+                    </p>
+                    <a th:href="@{'/plantillas/descargar-word/' + ${dependencia.id}}" class="btn btn-outline-primary fw-bold px-4">
+                        <i class="bi bi-cloud-arrow-down-fill me-2"></i> 1. Descargar Formato en Word (.docx)
+                    </a>
+                </div>
+                <div class="col-lg-5 p-3 rounded border bg-light">
+                    <form th:action="@{/plantillas/subir-word}" method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="dependenciaId" th:value="${dependencia.id}">
+                        <label for="archivoWord" class="form-label fw-bold small text-dark mb-1">
+                            <i class="bi bi-cloud-arrow-up-fill me-1 text-primary"></i> 2. Subir Plantilla Editada (.docx):
+                        </label>
+                        <input type="file" id="archivoWord" name="archivoWord" class="form-control form-control-sm mb-2" accept=".docx" required>
+                        <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">
+                            <i class="bi bi-check2-circle me-1"></i> Aplicar Plantilla Word al Sistema
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4">
         <!-- Formulario de Configuración de la Plantilla -->
         <div class="col-lg-8">
             <div class="card card-tonala shadow-sm">
-                <div class="card-header card-header-tonala">
-                    <i class="bi bi-code-slash me-2"></i>Código HTML de la Plantilla de Oficio
+                <div class="card-header card-header-tonala d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-sliders me-2"></i>Parámetros Oficiales de la Dependencia</span>
+                    <span class="badge" style="background-color: #c59b27; color: #212529;">Super Administrador</span>
                 </div>
                 <div class="card-body p-4">
                     <form th:action="@{/plantillas/guardar}" method="post" th:object="${dependencia}">
@@ -68,17 +115,28 @@
                             </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label for="plantillaHtml" class="form-label fw-semibold small text-secondary">
-                                Contenido de la Plantilla (HTML soportado):
-                            </label>
-                            <textarea id="plantillaHtml" th:field="*{plantillaHtml}" class="form-control font-monospace" rows="16" style="font-size: 0.85rem;" required></textarea>
+                        <div class="accordion mb-3" id="accordionHtml">
+                            <div class="accordion-item border rounded">
+                                <h2 class="accordion-header" id="headingHtml">
+                                    <button class="accordion-button collapsed py-2 small fw-bold bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapseHtml">
+                                        <i class="bi bi-code-slash me-2"></i> Ver / Editar Código HTML Interno (Opcional para Técnicos)
+                                    </button>
+                                </h2>
+                                <div id="collapseHtml" class="accordion-collapse collapse" data-bs-parent="#accordionHtml">
+                                    <div class="accordion-body p-3">
+                                        <div class="alert alert-warning py-1 small mb-2">
+                                            <i class="bi bi-exclamation-triangle-fill me-1"></i> Precaución: Modifique solo si tiene conocimientos de HTML para no desconfigurar el diseño.
+                                        </div>
+                                        <textarea id="plantillaHtml" th:field="*{plantillaHtml}" class="form-control font-monospace" rows="14" style="font-size: 0.8rem;"></textarea>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center pt-3 border-top">
                             <a th:href="@{/plantillas}" class="btn btn-outline-secondary">Cancelar</a>
                             <button type="submit" class="btn btn-tonala-primary px-4">
-                                <i class="bi bi-save me-1"></i> Guardar Plantilla Oficial
+                                <i class="bi bi-save me-1"></i> Guardar Cambios de la Dependencia
                             </button>
                         </div>
                     </form>

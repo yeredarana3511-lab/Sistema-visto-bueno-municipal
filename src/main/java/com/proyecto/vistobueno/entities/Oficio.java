@@ -65,6 +65,9 @@ public class Oficio {
     @Column(name = "fecha_cierre")
     private LocalDateTime fechaCierre;
 
+    @Column(name = "sentido_respuesta", length = 30)
+    private String sentidoRespuesta; // "APROBADO", "RECHAZADO", "CONDICIONADO"
+
     public Oficio() {
     }
 
@@ -204,5 +207,13 @@ public class Oficio {
 
     public void setFechaCierre(LocalDateTime fechaCierre) {
         this.fechaCierre = fechaCierre;
+    }
+
+    public String getSentidoRespuesta() {
+        return sentidoRespuesta;
+    }
+
+    public void setSentidoRespuesta(String sentidoRespuesta) {
+        this.sentidoRespuesta = sentidoRespuesta;
     }
 }

@@ -119,12 +119,54 @@
                         </small>
                     </div>
 
-                    <!-- Vista previa del archivo escaneado -->
-                    <div class="text-center p-2 border rounded bg-light mb-3" style="min-height: 280px; max-height: 450px; overflow-y: auto;">
-                        <img th:if="${ocr.rutaImagen != null}" th:src="@{${ocr.rutaImagen}}" class="img-fluid rounded shadow-sm border" alt="Solicitud Digitalizada" style="max-height: 380px;">
+                    <!-- Barra de Controles de Zoom Interactivo -->
+                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                        <small class="text-secondary fw-semibold">
+                            <i class="bi bi-search me-1"></i>Zoom: <span id="zoomNivelTexto" class="badge bg-secondary">100%</span>
+                        </small>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" onclick="ajustarZoom(-0.25)" title="Alejar (Zoom -)">
+                                <i class="bi bi-zoom-out"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="restablecerZoom()" title="Restablecer (100%)">
+                                <i class="bi bi-aspect-ratio"></i> 100%
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="ajustarZoom(0.25)" title="Acercar (Zoom +)">
+                                <i class="bi bi-zoom-in"></i>
+                            </button>
+                            <button type="button" class="btn btn-tonala-dark text-white" data-bs-toggle="modal" data-bs-target="#modalZoomCompleto" title="Ver en Pantalla Completa">
+                                <i class="bi bi-arrows-fullscreen"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Vista previa con soporte de Zoom y Desplazamiento -->
+                    <div class="text-center p-2 border rounded bg-white mb-3 position-relative" style="min-height: 280px; max-height: 480px; overflow: auto; cursor: grab;" id="contenedorImagenOcr">
+                        <img th:if="${ocr.rutaImagen != null}" th:src="@{${ocr.rutaImagen}}" id="imagenOcr" class="img-fluid rounded shadow-sm border" alt="Solicitud Digitalizada" style="max-height: 420px; transition: transform 0.2s ease; transform-origin: top center;">
                         <div th:if="${ocr.rutaImagen == null}" class="text-muted py-5">
                             <i class="bi bi-file-earmark-pdf fs-1 text-danger"></i>
                             <p class="mt-2 mb-0">Documento PDF cargado</p>
+                        </div>
+                    </div>
+
+                    <!-- Modal de Zoom en Pantalla Completa / Alta Resolución -->
+                    <div class="modal fade" id="modalZoomCompleto" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-header card-header-tonala text-white py-2">
+                                    <h6 class="modal-title m-0">
+                                        <i class="bi bi-eye-fill me-2"></i>Inspección Detallada de Documento Escaneado
+                                    </h6>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body p-0 bg-dark text-center" style="max-height: 80vh; overflow: auto;">
+                                    <img th:if="${ocr.rutaImagen != null}" th:src="@{${ocr.rutaImagen}}" class="img-fluid p-2" alt="Documento Alta Resolución">
+                                </div>
+                                <div class="modal-footer py-2 bg-light">
+                                    <small class="text-muted me-auto"><i class="bi bi-mouse me-1"></i>Utilice el scroll para navegar por todo el documento escaneado.</small>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -245,5 +287,32 @@
 
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Script de Control de Zoom -->
+<script>
+    let escalaActual = 1.0;
+    function ajustarZoom(delta) {
+        escalaActual = Math.max(0.5, Math.min(3.5, escalaActual + delta));
+        aplicarZoom();
+    }
+    function restablecerZoom() {
+        escalaActual = 1.0;
+        aplicarZoom();
+    }
+    function aplicarZoom() {
+        const img = document.getElementById('imagenOcr');
+        const txt = document.getElementById('zoomNivelTexto');
+        if (img) {
+            img.style.transform = `scale(${escalaActual})`;
+            if (escalaActual > 1.0) {
+                img.style.maxHeight = 'none';
+            } else {
+                img.style.maxHeight = '420px';
+            }
+        }
+        if (txt) {
+            txt.textContent = Math.round(escalaActual * 100) + '%';
+        }
+    }
+</script>
 </body>
 </html>
