@@ -140,7 +140,7 @@ public class BuzonController {
         String folioSolicitud = "SOL-TRÁMITE";
         String razonSocial = "Establecimiento Solicitante";
 
-        Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findByOficioId(of.getId());
+        Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findFirstByOficioIdOrderByFolioSolicitudAsc(of.getId());
         if (vinculoOpt.isPresent() && solicitudRepository != null) {
             folioSolicitud = vinculoOpt.get().getFolioSolicitud();
             Optional<com.proyecto.vistobueno.entities.Solicitud> solOpt = solicitudRepository.findByFolioSolicitud(folioSolicitud);
@@ -195,7 +195,7 @@ public class BuzonController {
 
         String folioSolicitud = "SOL-TRÁMITE";
         String razonSocial = "Establecimiento Solicitante";
-        Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findByOficioId(of.getId());
+        Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findFirstByOficioIdOrderByFolioSolicitudAsc(of.getId());
         if (vinculoOpt.isPresent() && solicitudRepository != null) {
             folioSolicitud = vinculoOpt.get().getFolioSolicitud();
             Optional<com.proyecto.vistobueno.entities.Solicitud> solOpt = solicitudRepository.findByFolioSolicitud(folioSolicitud);

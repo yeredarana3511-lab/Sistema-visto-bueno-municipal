@@ -60,4 +60,26 @@ public class OficioResumenDTO {
     public void setBadgeClass(String badgeClass) {
         this.badgeClass = badgeClass;
     }
+
+    public String getCodigoDependencia() {
+        if (oficio == null || oficio.getDependencia() == null) {
+            return "otro";
+        }
+        String nombre = oficio.getDependencia().getNombre() != null ? oficio.getDependencia().getNombre().toLowerCase() : "";
+        String prefijo = oficio.getDependencia().getPrefijoFolio() != null ? oficio.getDependencia().getPrefijoFolio().toLowerCase() : "";
+        if (nombre.contains("ecol") || prefijo.equals("eco")) {
+            return "eco";
+        }
+        if (nombre.contains("regla") || nombre.contains("inspec") || prefijo.equals("ins") || prefijo.equals("ir")) {
+            return "ins";
+        }
+        if (nombre.contains("protec") || nombre.contains("bomb") || prefijo.equals("pc") || prefijo.equals("pcb")) {
+            return "pc";
+        }
+        return "otro";
+    }
+
+    public boolean tieneRespuesta() {
+        return oficio != null && oficio.getNumeroRespuesta() != null;
+    }
 }

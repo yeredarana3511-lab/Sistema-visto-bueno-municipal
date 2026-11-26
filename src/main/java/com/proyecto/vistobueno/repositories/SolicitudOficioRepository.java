@@ -11,7 +11,7 @@ import java.util.Optional;
 @Repository
 public interface SolicitudOficioRepository extends JpaRepository<SolicitudOficio, SolicitudOficioId> {
 
-    Optional<SolicitudOficio> findByOficioId(Long oficioId);
+    Optional<SolicitudOficio> findFirstByOficioIdOrderByFolioSolicitudAsc(Long oficioId);
 
     List<SolicitudOficio> findByFolioSolicitud(String folioSolicitud);
 }

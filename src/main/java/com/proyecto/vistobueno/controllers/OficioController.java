@@ -1,9 +1,11 @@
 package com.proyecto.vistobueno.controllers;
 
-import com.proyecto.vistobueno.entities.Dependencia;
+import com.proyecto.vistobueno.dto.OficioResumenDTO;
 import com.proyecto.vistobueno.entities.Oficio;
 import com.proyecto.vistobueno.services.OficioService;
+import com.proyecto.vistobueno.services.RespuestasGmailService;
 import jakarta.annotation.PostConstruct;
+import jakarta.mail.MessagingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,21 +15,25 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Controller
 public class OficioController {
 
     private static final Logger log = LoggerFactory.getLogger(OficioController.class);
+    private static final List<String> CODIGOS_DEPENDENCIA = List.of("eco", "ins", "pc");
 
     @Autowired
     private OficioService oficioService;
 
     @Autowired
-    private com.proyecto.vistobueno.repositories.SolicitudRepository solicitudRepository;
+    private RespuestasGmailService respuestasGmailService;
 
     @Autowired
     private com.proyecto.vistobueno.repository.UsuarioSistemaRepository usuarioSistemaRepository;
@@ -37,9 +43,6 @@ public class OficioController {
 
     @Autowired
     private com.proyecto.vistobueno.services.BitacoraAuditoriaService auditoriaService;
-
-    @Autowired(required = false)
-    private com.proyecto.vistobueno.repositories.ContactoCorreoRepository contactoCorreoRepository;
 
     @Autowired(required = false)
     private com.proyecto.vistobueno.services.ConfiguracionInstitucionalService configService;
@@ -61,7 +64,8 @@ public class OficioController {
      * Vista principal (MVC): listado de oficios con su semáforo, bandejas y formulario de registro.
      */
     @GetMapping("/oficios")
-    public String verOficios(Model model, org.springframework.security.core.Authentication auth) {
+    public String verOficios(@RequestParam(value = "dependencia", required = false, defaultValue = "todos") String depFiltro,
+                            Model model, org.springframework.security.core.Authentication auth) {
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
             return "redirect:/inicio?denegado=true";
         }
@@ -69,38 +73,39 @@ public class OficioController {
             oficioService.inicializarDependencias();
         } catch (Exception ignored) {}
 
-        List<Dependencia> dependencias = oficioService.listarDependencias();
-        List<com.proyecto.vistobueno.dto.OficioResumenDTO> resumenes = oficioService.obtenerResumenOficios();
-        model.addAttribute("dependencias", dependencias);
-        model.addAttribute("oficios", resumenes);
-        model.addAttribute("solicitudes", solicitudRepository.findAllByOrderByFechaRegistroDesc());
-        model.addAttribute("fechaHoy", LocalDate.now());
+        List<OficioResumenDTO> resumenes = oficioService.obtenerResumenOficios();
+        String filtroSolicitado = depFiltro.toLowerCase(Locale.ROOT);
+        String filtro = CODIGOS_DEPENDENCIA.contains(filtroSolicitado) ? filtroSolicitado : "todos";
 
-        long countEco = resumenes.stream().filter(o -> {
-            String n = o.getOficio().getDependencia() != null ? o.getOficio().getDependencia().getNombre().toLowerCase() : "";
-            String p = o.getOficio().getDependencia() != null && o.getOficio().getDependencia().getPrefijoFolio() != null ? o.getOficio().getDependencia().getPrefijoFolio() : "";
-            return n.contains("ecol") || p.equalsIgnoreCase("ECO");
-        }).count();
-
-        long countIns = resumenes.stream().filter(o -> {
-            String n = o.getOficio().getDependencia() != null ? o.getOficio().getDependencia().getNombre().toLowerCase() : "";
-            String p = o.getOficio().getDependencia() != null && o.getOficio().getDependencia().getPrefijoFolio() != null ? o.getOficio().getDependencia().getPrefijoFolio() : "";
-            return n.contains("regla") || n.contains("inspec") || p.equalsIgnoreCase("INS");
-        }).count();
-
-        long countPC = resumenes.stream().filter(o -> {
-            String n = o.getOficio().getDependencia() != null ? o.getOficio().getDependencia().getNombre().toLowerCase() : "";
-            String p = o.getOficio().getDependencia() != null && o.getOficio().getDependencia().getPrefijoFolio() != null ? o.getOficio().getDependencia().getPrefijoFolio() : "";
-            return n.contains("protec") || n.contains("bomb") || p.equalsIgnoreCase("PC");
-        }).count();
+        long countEco = resumenes.stream().filter(o -> "eco".equalsIgnoreCase(o.getCodigoDependencia())).count();
+        long countIns = resumenes.stream().filter(o -> "ins".equalsIgnoreCase(o.getCodigoDependencia())).count();
+        long countPC = resumenes.stream().filter(o -> "pc".equalsIgnoreCase(o.getCodigoDependencia())).count();
 
         model.addAttribute("countEco", countEco);
         model.addAttribute("countIns", countIns);
         model.addAttribute("countPC", countPC);
+        model.addAttribute("totalOficios", resumenes.size());
+        model.addAttribute("depFiltro", filtro);
+        model.addAttribute("codigosDependencia", CODIGOS_DEPENDENCIA);
 
-        if (contactoCorreoRepository != null) {
-            model.addAttribute("contactosCorreo", contactoCorreoRepository.findAllByOrderByAliasAsc());
+        List<OficioResumenDTO> oficiosAMostrar = "todos".equals(filtro) ? resumenes
+                : resumenes.stream().filter(o -> filtro.equals(o.getCodigoDependencia())).toList();
+
+        model.addAttribute("oficios", oficiosAMostrar);
+        model.addAttribute("oficiosPorDependencia", resumenes.stream()
+                .collect(Collectors.groupingBy(OficioResumenDTO::getCodigoDependencia)));
+
+        if (!"todos".equals(filtro) && auth != null && auth.getAuthorities().stream().anyMatch(a ->
+                List.of("ROLE_SECRETARIA", "ROLE_CAJERO", "ROLE_SUPERVISOR", "ROLE_DIRECTOR").contains(a.getAuthority()))) {
+            model.addAttribute("gmailConfigurado", respuestasGmailService.estaConfigurado());
+            try {
+                model.addAttribute("respuestasGmail", respuestasGmailService.consultar(oficiosAMostrar));
+            } catch (MessagingException | IOException e) {
+                log.warn("No se pudo consultar Gmail ({})", e.getClass().getSimpleName());
+                model.addAttribute("errorGmail", true);
+            }
         }
+
         if (configService != null) {
             model.addAttribute("nombreDirector", configService.getNombreDirector());
             model.addAttribute("cargoDirector", configService.getCargoDirector());
@@ -271,19 +276,25 @@ public class OficioController {
     @PostMapping("/oficios/enviar-correo")
     public String enviarCorreo(
             @RequestParam("oficioId") Long oficioId,
-            @RequestParam(value = "emailDestino", required = false) String emailDestino,
+            @RequestParam(value = "dependencia", defaultValue = "todos") String dependencia,
             jakarta.servlet.http.HttpServletRequest request,
             org.springframework.security.core.Authentication auth,
             RedirectAttributes redirectAttributes) {
 
+        if (auth == null || auth.getAuthorities().stream().noneMatch(a ->
+                "ROLE_SECRETARIA".equals(a.getAuthority()) || "ROLE_CAJERO".equals(a.getAuthority()))) {
+            return "redirect:/inicio?denegado=true";
+        }
+        redirectAttributes.addAttribute("dependencia", dependencia);
+
         try {
-            boolean enviado = oficioService.enviarCorreoOficioExistente(oficioId, emailDestino);
+            boolean enviado = oficioService.enviarCorreoOficioExistente(oficioId, null);
 
             Oficio of = oficioService.listarOficios().stream()
                     .filter(o -> o.getId().equals(oficioId)).findFirst().orElse(null);
             String folio = of != null ? of.getFolioOficio() : ("ID #" + oficioId);
             String depNombre = (of != null && of.getDependencia() != null) ? of.getDependencia().getNombre() : "Dependencia";
-            String correoReal = (of != null && of.getEmailDestino() != null) ? of.getEmailDestino() : emailDestino;
+            String correoReal = of != null ? of.getEmailDestino() : "";
 
             com.proyecto.vistobueno.entities.Usuario usuario = (auth != null)
                     ? usuarioRepository.findByNumeroEmpleado(auth.getName()).orElse(null)
@@ -301,7 +312,7 @@ public class OficioController {
                         "¡Oficio " + folio + " enviado exitosamente por Gmail a " + depNombre + " (" + correoReal + ")!");
             } else {
                 redirectAttributes.addFlashAttribute("mensajeError",
-                        "Aviso de Envío: El oficio " + folio + " se registró para envío a " + correoReal + ", pero el servidor de correo reportó una advertencia de entrega.");
+                        "No se pudo enviar el oficio " + folio + " a " + correoReal + " por Gmail.");
             }
         } catch (Exception e) {
             log.error("Error al enviar correo: {}", e.getMessage());

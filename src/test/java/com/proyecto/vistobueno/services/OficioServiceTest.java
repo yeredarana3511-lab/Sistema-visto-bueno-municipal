@@ -38,6 +38,9 @@ class OficioServiceTest {
     private JavaMailSender mailSender;
 
     @Mock
+    private RespuestasGmailService respuestasGmailService;
+
+    @Mock
     private DependenciaRepository dependenciaRepository;
 
     @Mock

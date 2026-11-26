@@ -116,7 +116,7 @@ public class SolicitudService {
                             solicitud.getFolioSolicitud(),
                             dep.getId(),
                             contenido,
-                            dep.getCorreoContacto(),
+                            null,
                             LocalDate.now()
                     );
                 } catch (Exception e) {

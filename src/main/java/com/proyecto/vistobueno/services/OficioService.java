@@ -46,6 +46,9 @@ public class OficioService {
     private EmailMultiAccountService emailMultiAccountService;
 
     @Autowired
+    private RespuestasGmailService respuestasGmailService;
+
+    @Autowired
     private SolicitudOficioRepository solicitudOficioRepository;
 
     @Autowired(required = false)
@@ -143,7 +146,7 @@ public class OficioService {
                     if (of.getDependencia() != null) {
                         nombreDepTexto = of.getDependencia().getNombre();
                     }
-                    Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findByOficioId(of.getId());
+                    Optional<SolicitudOficio> vinculoOpt = solicitudOficioRepository.findFirstByOficioIdOrderByFolioSolicitudAsc(of.getId());
                     if (vinculoOpt.isPresent() && solicitudRepository != null) {
                         folioSolicitudTexto = vinculoOpt.get().getFolioSolicitud();
                         Optional<com.proyecto.vistobueno.entities.Solicitud> solOpt = solicitudRepository.findByFolioSolicitud(folioSolicitudTexto);
@@ -234,8 +237,9 @@ public class OficioService {
             }
 
             // 1. Intentar envío con el servicio Multi-Cuenta (utiliza las credenciales de aplicación de Google)
+            String correoRespuesta = respuestasGmailService.correoParaRespuestas();
             if (emailMultiAccountService != null) {
-                boolean enviado = emailMultiAccountService.enviarCorreoHtml(destinatario, asunto, htmlBody, inlineMap);
+                boolean enviado = emailMultiAccountService.enviarCorreoHtml(destinatario, asunto, htmlBody, inlineMap, correoRespuesta);
                 if (enviado) {
                     log.info("Oficio {} enviado exitosamente a través de EmailMultiAccountService a {}", folioOficio, destinatario);
                     return true;
@@ -248,6 +252,9 @@ public class OficioService {
                 if (mimeMessage != null) {
                     MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
                     helper.setTo(destinatario);
+                    if (correoRespuesta != null) {
+                        helper.setReplyTo(correoRespuesta);
+                    }
                     helper.setSubject(asunto);
                     String remitenteFinal = (correoRemitente != null && !correoRemitente.isBlank()) ? correoRemitente : "padronlicenciastonala@gmail.com";
                     helper.setFrom(remitenteFinal, "Gobierno de Tonalá - Visto Bueno");
@@ -433,8 +440,8 @@ public class OficioService {
         log.info("Oficio {} guardado y vinculado con Solicitud {}", folioGenerado, folioSolicitud);
 
         // 5. Enviar correo de notificación si se especificó destinatario
-        if (emailDestino != null && !emailDestino.trim().isEmpty()) {
-            enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido);
+        if (emailDestino != null && !emailDestino.isBlank()
+                && enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido)) {
             nuevoOficio.setFechaEnvio(LocalDateTime.now());
             nuevoOficio = oficioRepository.save(nuevoOficio);
         }
@@ -477,8 +484,8 @@ public class OficioService {
             }
         }
 
-        if (emailDestino != null && !emailDestino.trim().isEmpty()) {
-            enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido);
+        if (emailDestino != null && !emailDestino.isBlank()
+                && enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido)) {
             nuevoOficio.setFechaEnvio(LocalDateTime.now());
             nuevoOficio = oficioRepository.save(nuevoOficio);
         }
@@ -640,7 +647,7 @@ public class OficioService {
         List<OficioResumenDTO> resumenes = new ArrayList<>();
 
         for (Oficio of : oficios) {
-            String folioSolicitud = solicitudOficioRepository.findByOficioId(of.getId())
+            String folioSolicitud = solicitudOficioRepository.findFirstByOficioIdOrderByFolioSolicitudAsc(of.getId())
                     .map(SolicitudOficio::getFolioSolicitud)
                     .orElse("N/A");
 

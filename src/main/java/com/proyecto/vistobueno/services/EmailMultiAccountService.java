@@ -85,6 +85,11 @@ public class EmailMultiAccountService {
      * Si la cuenta preferida falla por red o cuota, conmuta automáticamente a otra cuenta oficial.
      */
     public boolean enviarCorreoHtml(String destinatario, String asunto, String htmlBody, Map<String, Resource> inlineImages) {
+        return enviarCorreoHtml(destinatario, asunto, htmlBody, inlineImages, null);
+    }
+
+    public boolean enviarCorreoHtml(String destinatario, String asunto, String htmlBody,
+                                   Map<String, Resource> inlineImages, String correoRespuesta) {
         if (destinatario == null || destinatario.trim().isEmpty()) {
             log.warn("Destinatario nulo o vacío al intentar enviar correo.");
             return false;
@@ -102,6 +107,9 @@ public class EmailMultiAccountService {
                 MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
                 helper.setFrom(cuentaRemitente, "Gobierno Municipal de Tonalá");
                 helper.setTo(destLimpio);
+                if (correoRespuesta != null) {
+                    helper.setReplyTo(correoRespuesta);
+                }
                 helper.setSubject(asunto);
                 helper.setText(htmlBody, true);
 

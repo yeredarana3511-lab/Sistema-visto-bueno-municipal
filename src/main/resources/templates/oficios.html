@@ -57,18 +57,12 @@
                 </p>
             </div>
             <div class="d-flex gap-2 flex-wrap">
-                <a th:href="@{/solicitudes/nueva}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
+                <a sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')" th:href="@{/solicitudes/nueva}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
                     <i class="bi bi-cloud-arrow-up-fill me-1"></i> + Nueva Solicitud (OCR)
                 </a>
                 <a th:href="@{/buzon}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
                     <i class="bi bi-mailbox2 me-1"></i> 📬 Buzón de Respuestas
                 </a>
-                <button class="btn btn-light btn-sm fw-bold text-dark" type="button" data-bs-toggle="modal" data-bs-target="#modalDespachoTriple">
-                    <i class="bi bi-send-check-fill me-1" style="color: #822828;"></i> Despacho a 3 Dependencias
-                </button>
-                <button class="btn btn-outline-light btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#collapseNuevoOficio">
-                    <i class="bi bi-plus-circle me-1"></i> Generar Oficio Manual
-                </button>
             </div>
         </div>
     </div>
@@ -100,68 +94,40 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 
-    <!-- Formulario Colapsable para Generar Oficio Manual -->
-    <div class="collapse mb-4" id="collapseNuevoOficio">
-        <div class="card card-tonala shadow-sm">
-            <div class="card-header card-header-tonala d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-file-earmark-plus me-2"></i>Generación Manual de Oficio y Vinculación</span>
-                <button type="button" class="btn-close btn-close-white" data-bs-toggle="collapse" data-bs-target="#collapseNuevoOficio"></button>
-            </div>
-            <div class="card-body p-4">
-                <form th:action="@{/oficios/guardar}" method="post">
-                    <div class="row g-3">
-                        <div class="col-md-5">
-                            <label for="folioSolicitud" class="form-label fw-semibold small text-secondary">Solicitud Vinculada:</label>
-                            <div class="input-group">
-                                <select id="folioSolicitud" name="folioSolicitud" class="form-select" required>
-                                    <option value="">-- Seleccione una solicitud registrada --</option>
-                                    <option th:each="sol : ${solicitudes}" th:value="${sol.folioSolicitud}"
-                                            th:text="${sol.folioSolicitud + ' - ' + sol.establecimiento.razonSocial + ' (' + sol.establecimiento.giro + ')'}">
-                                    </option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="dependenciaId" class="form-label fw-semibold small text-secondary">Dependencia Destinataria:</label>
-                            <select id="dependenciaId" name="dependenciaId" class="form-select" required>
-                                <option value="">-- Seleccione Dependencia --</option>
-                                <option th:each="dep : ${dependencias}" th:value="${dep.id}" th:text="${dep.nombre + ' (' + dep.prefijoFolio + ')'}"></option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-3">
-                            <label for="fechaInicioConteo" class="form-label fw-semibold small text-secondary">Fecha Inicio de Conteo:</label>
-                            <input type="date" id="fechaInicioConteo" name="fechaInicioConteo" class="form-control" th:value="${fechaHoy}">
-                        </div>
-
-                        <div class="col-12">
-                            <label for="emailDestino" class="form-label fw-semibold small text-secondary">
-                                Correo Electrónico para Notificación por Gmail (Opcional):
-                            </label>
-                            <input type="email" id="emailDestino" name="emailDestino" class="form-control" placeholder="dependencia@tonala.gob.mx">
-                            <div class="form-text text-muted" style="font-size: 0.75rem;">
-                                * Nota de transparencia: La aceptación de envío por Gmail no representa garantía de entrega o lectura final por el destinatario.
-                            </div>
-                        </div>
-
-                        <div class="col-12">
-                            <label for="contenidoDoc" class="form-label fw-semibold small text-secondary">Contenido Oficial del Documento / Oficio:</label>
-                            <textarea id="contenidoDoc" name="contenidoDoc" class="form-control" rows="4" placeholder="Ingrese el texto o términos del oficio para la dependencia..." required>Por medio del presente oficio se solicita la emisión del Dictamen correspondiente para la emisión del Visto Bueno Municipal.</textarea>
-                        </div>
-
-                        <div class="col-12 text-end">
-                            <button type="submit" class="btn btn-tonala-primary px-4">
-                                <i class="bi bi-send-check me-1"></i> Generar y Guardar Oficio
-                            </button>
-                        </div>
-                    </div>
-                </form>
+    <section sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')" class="card card-tonala mb-3">
+        <div class="card-body">
+            <h3 class="h6 fw-bold mb-3">Enviar oficios por Gmail</h3>
+            <div class="row g-3">
+                <div th:each="codigo : ${codigosDependencia}" class="col-lg-4"
+                     th:with="disponibles=${oficiosPorDependencia[codigo]}, nombre=${codigo == 'eco' ? 'Ecología' : (codigo == 'ins' ? 'Inspección y Reglamentos' : 'Protección Civil y Bomberos')}">
+                    <form th:action="@{/oficios/enviar-correo}" method="post"
+                          onsubmit="return confirm('¿Enviar el oficio seleccionado por Gmail?');">
+                        <input type="hidden" name="dependencia" th:value="${depFiltro}">
+                        <label class="form-label fw-semibold" th:for="|oficio-${codigo}|" th:text="${nombre}"></label>
+                        <select class="form-select mb-2" th:id="|oficio-${codigo}|" name="oficioId" required
+                                th:disabled="${#lists.isEmpty(disponibles)}">
+                            <option value="" th:text="${#lists.isEmpty(disponibles) ? 'No hay oficios generados' : 'Selecciona un oficio'}"></option>
+                            <option th:each="dto : ${disponibles}" th:value="${dto.oficio.id}"
+                                    th:text="|${dto.oficio.folioOficio} · ${dto.folioSolicitud}|"></option>
+                        </select>
+                        <button type="submit" class="btn btn-outline-danger btn-sm"
+                                th:disabled="${#lists.isEmpty(disponibles)}">
+                            <svg class="me-1" width="18" height="14" viewBox="0 0 24 18" aria-hidden="true" focusable="false">
+                                <path fill="#4285f4" d="M0 18h4V6L0 3z"/>
+                                <path fill="#34a853" d="M20 18h4V3l-4 3z"/>
+                                <path fill="#ea4335" d="M4 6l8 6 8-6V1l-8 6-8-6z"/>
+                                <path fill="#c5221f" d="M0 3C0 0 2-1 4 1v5z"/>
+                                <path fill="#fbbc04" d="M24 3c0-3-2-4-4-2v5z"/>
+                            </svg>
+                            <span th:text="|Enviar a ${nombre}|"></span>
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Pestañas y Filtros Dinámicos por Dependencia Oficial -->
+    <!-- Filtros por dependencia -->
     <div class="card card-tonala mb-3 shadow-sm border-0">
         <div class="card-body py-2 px-3">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -171,26 +137,53 @@
                     </span>
                 </div>
                 <div class="btn-group btn-group-sm flex-wrap gap-1" id="filtroBandejas" role="group">
-                    <button type="button" class="btn btn-tab-filtro active" id="btn-filtro-todos" onclick="filtrarDependencia('todos', this)">
+                    <a th:href="@{/oficios}" class="btn btn-tab-filtro"
+                       th:classappend="${depFiltro == 'todos'} ? 'active'" th:attr="aria-current=${depFiltro == 'todos' ? 'page' : null}">
                         <i class="bi bi-grid-fill me-1"></i> Todos los Oficios
-                        <span class="badge bg-light text-dark ms-1" th:text="${oficios.size()}">0</span>
-                    </button>
-                    <button type="button" class="btn btn-tab-filtro" id="btn-filtro-eco" onclick="filtrarDependencia('eco', this)">
+                        <span class="badge bg-light text-dark ms-1" th:text="${totalOficios}">0</span>
+                    </a>
+                    <a th:href="@{/oficios(dependencia='eco')}" class="btn btn-tab-filtro"
+                       th:classappend="${depFiltro == 'eco'} ? 'active'" th:attr="aria-current=${depFiltro == 'eco' ? 'page' : null}">
                         🌿 Ecología
                         <span class="badge bg-success text-white ms-1" th:text="${countEco}">0</span>
-                    </button>
-                    <button type="button" class="btn btn-tab-filtro" id="btn-filtro-ins" onclick="filtrarDependencia('ins', this)">
+                    </a>
+                    <a th:href="@{/oficios(dependencia='ins')}" class="btn btn-tab-filtro"
+                       th:classappend="${depFiltro == 'ins'} ? 'active'" th:attr="aria-current=${depFiltro == 'ins' ? 'page' : null}">
                         📋 Inspección y Reglamentos
                         <span class="badge bg-primary text-white ms-1" th:text="${countIns}">0</span>
-                    </button>
-                    <button type="button" class="btn btn-tab-filtro" id="btn-filtro-pc" onclick="filtrarDependencia('pc', this)">
+                    </a>
+                    <a th:href="@{/oficios(dependencia='pc')}" class="btn btn-tab-filtro"
+                       th:classappend="${depFiltro == 'pc'} ? 'active'" th:attr="aria-current=${depFiltro == 'pc' ? 'page' : null}">
                         🚒 Protección Civil y Bomberos
                         <span class="badge bg-danger text-white ms-1" th:text="${countPC}">0</span>
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
     </div>
+
+    <section th:if="${gmailConfigurado != null}" class="card card-tonala mb-3">
+        <div class="card-body">
+            <h3 class="h6 fw-bold">Respuestas recibidas por Gmail</h3>
+            <p th:unless="${gmailConfigurado}" class="text-muted small mb-0">El buzón institucional de Gmail está pendiente de configurar.</p>
+            <p th:if="${errorGmail}" class="text-danger small mb-0">Gmail no está disponible en este momento. Las respuestas registradas siguen en la tabla.</p>
+            <p th:if="${gmailConfigurado and errorGmail != true and #lists.isEmpty(respuestasGmail)}" class="text-muted small mb-0">
+                No hay correos en el buzón con un folio de esta dependencia.
+            </p>
+            <details th:each="correo : ${respuestasGmail}" class="border-top py-2">
+                <summary>
+                    <strong th:text="${correo.folio()}"></strong>
+                    <span th:text="${correo.asunto()}"></span>
+                </summary>
+                <p class="small text-muted mb-1">
+                    <span th:text="${correo.remitente()}"></span>
+                    <time th:if="${correo.fecha() != null}" th:text="${#temporals.format(correo.fecha(), 'dd/MM/yyyy HH:mm')}"></time>
+                </p>
+                <p class="small mb-0" style="white-space: pre-wrap; overflow-wrap: anywhere;"
+                   th:text="${#strings.isEmpty(correo.texto()) ? 'Este correo no tiene una vista previa de texto.' : correo.texto()}"></p>
+            </details>
+        </div>
+    </section>
 
     <!-- Tabla Unificada de Seguimiento de Oficios -->
     <div class="card card-tonala shadow-sm mb-4">
@@ -214,18 +207,16 @@
                     <tr th:if="${#lists.isEmpty(oficios)}">
                         <td colspan="10" class="text-center py-5 text-muted">
                             <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                            No hay oficios generados actualmente.
+                            No hay oficios para esta bandeja.
                         </td>
                     </tr>
-                    <tr th:each="dto : ${oficios}"
-                        class="fila-oficio"
-                        th:data-dependencia="${dto.oficio.dependencia != null ? (#strings.containsIgnoreCase(dto.oficio.dependencia.nombre, 'ECOL') or (dto.oficio.dependencia.prefijoFolio != null and #strings.equalsIgnoreCase(dto.oficio.dependencia.prefijoFolio, 'ECO')) ? 'eco' : (#strings.containsIgnoreCase(dto.oficio.dependencia.nombre, 'REGLA') or #strings.containsIgnoreCase(dto.oficio.dependencia.nombre, 'INSPEC') or (dto.oficio.dependencia.prefijoFolio != null and #strings.equalsIgnoreCase(dto.oficio.dependencia.prefijoFolio, 'INS')) ? 'ins' : (#strings.containsIgnoreCase(dto.oficio.dependencia.nombre, 'PROTEC') or #strings.containsIgnoreCase(dto.oficio.dependencia.nombre, 'BOMB') or (dto.oficio.dependencia.prefijoFolio != null and #strings.equalsIgnoreCase(dto.oficio.dependencia.prefijoFolio, 'PC')) ? 'pc' : 'otro'))) : 'otro'}">
+                    <tr th:each="dto : ${oficios}">
                                 <td class="ps-3">
                                     <span class="fw-bold" style="color: #822828;" th:text="${dto.oficio.folioOficio}">OF-001</span>
                                 </td>
                                 <td>
-                                    <span class="badge bg-light text-dark border fw-semibold" th:text="${dto.oficio.dependencia.nombre}">Ecología</span>
-                                    <div class="text-muted" style="font-size: 0.72rem;" th:text="${dto.oficio.dependencia.correoContacto}">ecologiatonala9@gmail.com</div>
+                                    <span class="badge bg-light text-dark border fw-semibold" th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</span>
+                                    <div class="text-muted" style="font-size: 0.72rem;" th:text="${dto.oficio.dependencia?.correoContacto}"></div>
                                 </td>
                                 <td>
                                     <a th:if="${dto.folioSolicitud != 'N/A'}" th:href="@{'/solicitudes/detalle/' + ${dto.folioSolicitud}}" class="fw-semibold text-decoration-none" th:text="${dto.folioSolicitud}">
@@ -246,7 +237,7 @@
                                     <span th:if="${dto.oficio.estadoCierre}" class="badge bg-dark">
                                         <i class="bi bi-lock-fill me-1"></i> Cerrado
                                     </span>
-                                    <span th:if="${!dto.oficio.estadoCierre}" class="badge bg-success">
+                                    <span th:unless="${dto.oficio.estadoCierre}" class="badge bg-success">
                                         <i class="bi bi-clock-history me-1"></i> En Cómputo
                                     </span>
                                 </td>
@@ -264,7 +255,10 @@
                                                 <i class="bi bi-info-circle me-1"></i> Registrado
                                             </span>
                                         </div>
-                                        <div class="small text-muted" th:text="${#temporals.format(dto.oficio.fechaRespuesta, 'dd/MM/yyyy')}"></div>
+                                        <div th:if="${dto.oficio.fechaRespuesta != null}" class="small text-muted"
+                                             th:text="${#temporals.format(dto.oficio.fechaRespuesta, 'dd/MM/yyyy')}"></div>
+                                        <div th:if="${dto.oficio.observacionesRespuesta}" class="small"
+                                             th:text="${dto.oficio.observacionesRespuesta}"></div>
                                     </div>
                                     <span th:if="${dto.oficio.numeroRespuesta == null}" class="text-muted small">Sin respuesta</span>
                                 </td>
@@ -282,15 +276,6 @@
                                             <i class="bi bi-file-earmark-text"></i>
                                         </button>
 
-                                        <!-- Enviar automáticamente por Gmail al correo oficial de la dependencia (1 solo clic) -->
-                                        <form th:action="@{/oficios/enviar-correo}" method="post" class="d-inline"
-                                              th:onsubmit="'return confirm(\'¿Enviar este oficio oficial automáticamente por Gmail a ' + ${dto.oficio.dependencia.nombre} + ' (' + ${dto.oficio.dependencia.correoContacto} + ')?\');'">
-                                            <input type="hidden" name="oficioId" th:value="${dto.oficio.id}">
-                                            <input type="hidden" name="emailDestino" th:value="${dto.oficio.dependencia.correoContacto}">
-                                            <button type="submit" class="btn btn-outline-danger" title="Enviar automáticamente por Gmail al correo oficial de la dependencia">
-                                                <i class="bi bi-google"></i>
-                                            </button>
-                                        </form>
                                     </div>
 
                                     <!-- Modal Ver Documento / Formato Imprimible con Firma -->
@@ -323,7 +308,7 @@
                                                                 <strong>Folio de Solicitud:</strong> <span class="fw-bold text-dark" th:text="${dto.folioSolicitud}">SOL-001</span>
                                                             </div>
                                                             <div class="col-sm-6">
-                                                                <strong>Dependencia Destino:</strong> <span th:text="${dto.oficio.dependencia.nombre}">Ecología</span>
+                                                                <strong>Dependencia Destino:</strong> <span th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</span>
                                                             </div>
                                                             <div class="col-sm-6">
                                                                 <strong>Fecha Inicio de Cómputo:</strong> <span th:text="${dto.oficio.fechaInicioConteo != null ? #temporals.format(dto.oficio.fechaInicioConteo, 'dd/MM/yyyy') : 'N/A'}"></span>
@@ -349,7 +334,7 @@
                                                     </div>
                                                 </div>
                                                 <div class="modal-footer d-flex justify-content-between">
-                                                    <button type="button" class="btn btn-outline-dark btn-sm" th:onclick="'imprimirOficio(\'doc-print-' + ${dto.oficio.id} + '\')'">
+                                                    <button type="button" class="btn btn-outline-dark btn-sm" th:attr="data-documento=|doc-print-${dto.oficio.id}|" onclick="imprimirOficio(this.dataset.documento)">
                                                         <i class="bi bi-printer-fill me-1"></i> Imprimir Formato Oficial
                                                     </button>
                                                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
@@ -362,103 +347,10 @@
 
                                 </td>
                             </tr>
-                            <tr id="fila-sin-oficios-filtro" style="display: none;">
-                                <td colspan="10" class="text-center py-4 text-muted">
-                                    <i class="bi bi-filter-circle fs-2 d-block mb-2 text-secondary"></i>
-                                    No se encontraron oficios registrados para la dependencia seleccionada.
-                                </td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- Modal Despacho Simultáneo a las 3 Dependencias Oficiales -->
-    <div class="modal fade" id="modalDespachoTriple" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <form th:action="@{/oficios/despacho-triple}" method="post">
-                    <div class="modal-header card-header-tonala text-white">
-                        <h5 class="modal-title fs-6">
-                            <i class="bi bi-send-check-fill me-2" style="color: #c59b27;"></i>Despacho Simultáneo a las 3 Dependencias Oficiales
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body p-4">
-                        <div class="alert alert-info border-0 small py-2 mb-3">
-                            <i class="bi bi-info-circle-fill me-1"></i>
-                            Esta función genera automáticamente los 3 oficios oficiales y los envía por correo electrónico a: <strong>1) Ecología</strong>, <strong>2) Inspección y Reglamentos</strong> y <strong>3) Protección Civil y Bomberos</strong> para el expediente seleccionado.
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-md-8">
-                                <label for="solicitudTriple" class="form-label fw-semibold small text-secondary">Expediente / Solicitud Destino:</label>
-                                <select id="solicitudTriple" name="folioSolicitud" class="form-select" required>
-                                    <option value="">-- Seleccionar Solicitud Registrada --</option>
-                                    <option th:each="sol : ${solicitudes}" th:value="${sol.folioSolicitud}"
-                                            th:text="${sol.folioSolicitud + ' - ' + sol.establecimiento.razonSocial + ' (' + sol.establecimiento.giro + ')'}">
-                                    </option>
-                                </select>
-                            </div>
-
-                            <div class="col-md-4">
-                                <label for="fechaTriple" class="form-label fw-semibold small text-secondary">Fecha Inicio de Cómputo:</label>
-                                <input type="date" id="fechaTriple" name="fechaInicioConteo" class="form-control" th:value="${fechaHoy}">
-                            </div>
-
-                            <!-- Parámetros Oficiales de Envío a las 3 Dependencias -->
-                            <div class="col-12">
-                                <div class="bg-light p-3 rounded border">
-                                    <div class="small fw-bold text-secondary mb-2">
-                                        <i class="bi bi-send-check-fill me-1" style="color: #822828;"></i>Destinatarios Oficiales Automáticos (Parámetros Municipales de Tonalá):
-                                    </div>
-                                    <div class="row g-2 small">
-                                        <div class="col-md-4">
-                                            <div class="p-2 border rounded bg-white shadow-sm">
-                                                <div class="fw-bold text-success">🌿 Medio Ambiente y Ecología</div>
-                                                <div class="text-muted" style="font-size: 0.78rem;">ecologiatonala9@gmail.com</div>
-                                                <input type="hidden" name="emailEco" value="ecologiatonala9@gmail.com">
-                                            </div>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <div class="p-2 border rounded bg-white shadow-sm">
-                                                <div class="fw-bold text-primary">📋 Inspección y Reglamentos</div>
-                                                <div class="text-muted" style="font-size: 0.78rem;">inspeccionreglamentos@gmail.com</div>
-                                                <input type="hidden" name="emailIns" value="inspeccionreglamentos@gmail.com">
-                                            </div>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <div class="p-2 border rounded bg-white shadow-sm">
-                                                <div class="fw-bold text-danger">🚒 Protección Civil y Bomberos</div>
-                                                <div class="text-muted" style="font-size: 0.78rem;">proteccionbomberos75@gmail.com</div>
-                                                <input type="hidden" name="emailPC" value="proteccionbomberos75@gmail.com">
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="small text-muted mt-2" style="font-size: 0.75rem;">
-                                        Los oficios se enviarán automáticamente a las direcciones institucionales registradas sin requerir captura manual.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-12">
-                                <label for="contenidoDocTriple" class="form-label fw-semibold small text-secondary">Términos Oficiales del Oficio / Solicitud de Dictamen:</label>
-                                <textarea id="contenidoDocTriple" name="contenidoDoc" class="form-control" rows="3">Por medio del presente oficio se solicita a las dependencias competentes la emisión del Dictamen técnico correspondiente dentro del plazo legal establecido para la resolución del Visto Bueno Municipal de Tonalá.</textarea>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-tonala-primary btn-sm fw-bold">
-                            <i class="bi bi-send-check-fill me-1"></i> Despachar a las 3 Instituciones
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
 
 </main>
 
@@ -469,33 +361,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-function filtrarDependencia(dep, btnElement) {
-    // Actualizar estilo visual de los botones de filtro
-    document.querySelectorAll('.btn-tab-filtro').forEach(btn => {
-        btn.classList.remove('active');
-    });
-    if (btnElement) {
-        btnElement.classList.add('active');
-    }
-
-    const filas = document.querySelectorAll('.fila-oficio');
-    let visibles = 0;
-    filas.forEach(fila => {
-        const filaDep = fila.getAttribute('data-dependencia');
-        if (dep === 'todos' || filaDep === dep) {
-            fila.style.display = '';
-            visibles++;
-        } else {
-            fila.style.display = 'none';
-        }
-    });
-
-    const filaVacia = document.getElementById('fila-sin-oficios-filtro');
-    if (filaVacia) {
-        filaVacia.style.display = (visibles === 0 && filas.length > 0) ? '' : 'none';
-    }
-}
-
 function imprimirOficio(elementId) {
     const elemento = document.getElementById(elementId);
     if (!elemento) return;
