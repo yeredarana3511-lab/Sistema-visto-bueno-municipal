@@ -111,17 +111,30 @@
     <!-- Título de Sección -->
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
-            <h4 class="fw-bold text-dark m-0"><i class="bi bi-grid-fill me-2" style="color: #822828;"></i>Módulos Operativos</h4>
-            <small class="text-muted">Acciones autorizadas para su perfil</small>
+            <h4 class="fw-bold text-dark m-0"><i class="bi bi-grid-fill me-2" style="color: #822828;"></i>Módulos Autorizados</h4>
+            <small class="text-muted">Funciones habilitadas para su perfil institucional</small>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
+        <!-- Accesos rápidos para Super Administrador -->
+        <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="d-flex gap-2 flex-wrap">
+            <a th:href="@{/plantillas}" class="btn btn-tonala-primary btn-sm">
+                <i class="bi bi-file-earmark-code me-1"></i> Plantillas y Firmas
+            </a>
+            <a th:href="@{/agenda-correos}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
+                <i class="bi bi-envelope-paper-heart-fill me-1"></i> Agenda de Correos
+            </a>
+            <a th:href="@{/usuarios}" class="btn btn-tonala-outline btn-sm">
+                <i class="bi bi-people-fill me-1"></i> Usuarios y Roles
+            </a>
+        </div>
+        <!-- Accesos rápidos para Personal Operativo (Secretaría y Supervisor) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="d-flex gap-2 flex-wrap">
             <a th:href="@{/solicitudes/nueva}" sec:authorize="hasRole('SECRETARIA')" class="btn btn-tonala-primary btn-sm">
                 <i class="bi bi-plus-circle me-1"></i> Nueva Solicitud OCR
             </a>
             <a th:href="@{/oficios}" class="btn btn-tonala-outline btn-sm">
-                <i class="bi bi-stoplights-fill me-1"></i> Bandeja General
+                <i class="bi bi-stoplights-fill me-1"></i> Bandeja de Seguimiento
             </a>
-            <a th:href="@{/oficios}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
+            <a th:href="@{/buzon}" class="btn btn-tonala-gold text-white btn-sm fw-bold">
                 <i class="bi bi-mailbox2 me-1"></i> Buzón de Respuestas
             </a>
         </div>
@@ -130,8 +143,12 @@
     <!-- Cuadrícula de Módulos -->
     <div class="row g-4">
 
-        <!-- 1. CAPTURA Y OCR (Operador / Secretari@) -->
-        <div class="col-md-6 col-lg-4">
+        <!-- ================================================================= -->
+        <!-- MÓDULOS OPERATIVOS (Ocultos para Super Administrador)             -->
+        <!-- ================================================================= -->
+
+        <!-- 1. CAPTURA Y OCR (Exclusivo Secretaría) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center">
                     <div class="icon-circle-tonala">
@@ -147,12 +164,6 @@
                         <span sec:authorize="hasRole('SECRETARIA')" class="badge bg-success mb-2">
                             <i class="bi bi-check-circle me-1"></i> Módulo Autorizado (Secretari@)
                         </span>
-                        <span sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="badge bg-secondary mb-2">
-                            <i class="bi bi-lock-fill me-1"></i> Bloqueado para Administrador
-                        </span>
-                        <span sec:authorize="hasRole('SUPERVISOR')" class="badge bg-secondary mb-2">
-                            <i class="bi bi-lock-fill me-1"></i> Exclusivo Secretaría
-                        </span>
                         <p class="text-secondary small mb-3">
                             Cargar imagen de solicitud, extraer datos con el motor OCR y revisar/corregir manualmente antes de confirmar en base de datos.
                         </p>
@@ -161,9 +172,6 @@
                         <a sec:authorize="hasRole('SECRETARIA')" th:href="@{/solicitudes/nueva}" class="btn btn-tonala-primary w-100">
                             <i class="bi bi-cloud-arrow-up me-1"></i> Subir Solicitud y Procesar OCR
                         </a>
-                        <button sec:authorize="!hasRole('SECRETARIA')" class="btn btn-secondary disabled w-100" disabled title="Función exclusiva de Secretaría">
-                            <i class="bi bi-lock-fill me-1"></i> Subir Solicitud (Solo Secretaría)
-                        </button>
                         <a th:href="@{/solicitudes}" class="btn btn-outline-secondary w-100 btn-sm">
                             <i class="bi bi-list-ul me-1"></i> Ver Catálogo de Solicitudes
                         </a>
@@ -172,8 +180,8 @@
             </div>
         </div>
 
-        <!-- 2. SUPERVISOR: DICTAMEN DE VISTO BUENO -->
-        <div class="col-md-6 col-lg-4">
+        <!-- 2. SUPERVISOR: DICTAMEN DE VISTO BUENO (Exclusivo Supervisor) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
                     <div class="icon-circle-tonala" style="background-color: #212529;">
@@ -196,20 +204,18 @@
                             Revisar expediente completo de establecimientos confirmados y emitir la resolución oficial de Visto Bueno Municipal: <strong>Aprobar o Rechazar</strong>.
                         </p>
                     </div>
-                    <!-- Activo solo para Supervisor -->
                     <a sec:authorize="hasRole('SUPERVISOR')" th:href="@{/solicitudes}" class="btn btn-success w-100 fw-bold">
                         <i class="bi bi-check2-circle me-1"></i> Evaluar Solicitudes y Dictaminar
                     </a>
-                    <!-- Bloqueado en gris para Administrador y Secretaría -->
-                    <button sec:authorize="!hasRole('SUPERVISOR')" class="btn btn-secondary disabled w-100" disabled title="El perfil Administrador/Secretaría no puede dictaminar. Función exclusiva del Supervisor.">
+                    <button sec:authorize="!hasRole('SUPERVISOR')" class="btn btn-secondary disabled w-100" disabled>
                         <i class="bi bi-lock-fill me-1"></i> Dictamen Exclusivo Supervisor
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- 3. BANDEJA DE SEGUIMIENTO Y SEMÁFORO (3 DEPENDENCIAS) -->
-        <div class="col-md-6 col-lg-4">
+        <!-- 3. BANDEJA DE SEGUIMIENTO Y SEMÁFORO (Oculto para Super Administrador) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #822828;">
                     <div class="icon-circle-tonala">
@@ -239,8 +245,8 @@
             </div>
         </div>
 
-        <!-- 4. BUZÓN DE RESPUESTAS RECIBIDAS (CON FILTROS) -->
-        <div class="col-md-6 col-lg-4">
+        <!-- 4. BUZÓN DE RESPUESTAS RECIBIDAS (Oculto para Super Administrador) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #822828;">
                     <div class="icon-circle-tonala" style="background-color: #212529;">
@@ -260,68 +266,15 @@
                             Monitoreo directo de las contestaciones recibidas de dependencias y tramitantes, clasificadas con filtro de <strong>Aprobado</strong> o <strong>Rechazado/Denegado</strong>.
                         </p>
                     </div>
-                    <a th:href="@{/oficios}" class="btn btn-tonala-primary w-100 fw-bold">
+                    <a th:href="@{/buzon}" class="btn btn-tonala-primary w-100 fw-bold">
                         <i class="bi bi-mailbox2 me-1"></i> Abrir Buzón de Entrada
                     </a>
                 </div>
             </div>
         </div>
 
-        <!-- 4. PLANTILLAS EDITABLES (ADMIN) -->
-        <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
-            <div class="card card-module">
-                <div class="card-module-header d-flex align-items-center" style="background-color: #822828;">
-                    <div class="icon-circle-tonala">
-                        <i class="bi bi-file-earmark-code-fill"></i>
-                    </div>
-                    <div>
-                        <h5 class="mb-0">Plantillas de Oficios</h5>
-                        <small class="text-white-50">Editor Institucional</small>
-                    </div>
-                </div>
-                <div class="card-module-body">
-                    <div>
-                        <span class="badge mb-2" style="background-color: #c59b27; color: #212529;">
-                            <i class="bi bi-sliders me-1"></i> Administración de Textos
-                        </span>
-                        <p class="text-secondary small mb-3">
-                            Personalizar las plantillas HTML para Ecología, Inspección y Protección Civil con etiquetas dinámicas <code>{{FOLIO}}</code>, <code>{{RAZON_SOCIAL}}</code> y <code>{{DIRECCION}}</code>.
-                        </p>
-                    </div>
-                    <a th:href="@{/plantillas}" class="btn btn-tonala-primary w-100">
-                        <i class="bi bi-pencil-square me-1"></i> Administrar Plantillas
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- 5. CATÁLOGO DE DÍAS INHÁBILES -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card card-module">
-                <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
-                    <div class="icon-circle-tonala" style="background-color: #212529;">
-                        <i class="bi bi-calendar-event-fill" style="color: #c59b27;"></i>
-                    </div>
-                    <div>
-                        <h5 class="mb-0">Días Inhábiles</h5>
-                        <small class="text-white-50">Calendario Oficial</small>
-                    </div>
-                </div>
-                <div class="card-module-body">
-                    <div>
-                        <p class="text-secondary small mb-3">
-                            Gestión de días festivos oficiales y no laborables del Ayuntamiento de Tonalá para excluir de los plazos legales y cómputo del semáforo.
-                        </p>
-                    </div>
-                    <a th:href="@{/dias-inhabiles}" class="btn btn-outline-dark w-100">
-                        <i class="bi bi-calendar3 me-1"></i> Gestionar Calendario Inhábil
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- 6. BITÁCORA DE AUDITORÍA -->
-        <div class="col-md-6 col-lg-4">
+        <!-- 5. BITÁCORA DE AUDITORÍA (Oculto para Super Administrador) -->
+        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
                     <div class="icon-circle-tonala" style="background-color: #212529;">
@@ -345,25 +298,85 @@
             </div>
         </div>
 
-        <!-- 7. GESTIÓN DE USUARIOS Y ROLES (ADMIN) -->
+        <!-- ================================================================= -->
+        <!-- MÓDULOS TÉCNICOS Y ADMINISTRATIVOS (Solo Super Administrador)     -->
+        <!-- ================================================================= -->
+
+        <!-- A. PLANTILLAS Y FIRMAS DIGITALES (Exclusivo Super Administrador) -->
         <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #822828;">
                     <div class="icon-circle-tonala">
+                        <i class="bi bi-file-earmark-code-fill"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-0">Plantillas y Firmas</h5>
+                        <small class="text-white-50">Formatos y Digitalización</small>
+                    </div>
+                </div>
+                <div class="card-module-body">
+                    <div>
+                        <span class="badge mb-2" style="background-color: #c59b27; color: #212529;">
+                            <i class="bi bi-pen-fill me-1"></i> Editor de Plantillas y Firma Director
+                        </span>
+                        <p class="text-secondary small mb-3">
+                            Modificar textos oficiales, descargar/cargar plantillas en Word (.docx) y subir o actualizar permanentemente la firma digital oficial del Director de Padrón y Licencias.
+                        </p>
+                    </div>
+                    <a th:href="@{/plantillas}" class="btn btn-tonala-primary w-100 fw-bold">
+                        <i class="bi bi-pencil-square me-1"></i> Gestionar Plantillas y Firmas
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- B. AGENDA DE CORREOS INSTITUCIONALES (Exclusivo Super Administrador) -->
+        <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
+            <div class="card card-module">
+                <div class="card-module-header d-flex align-items-center" style="background-color: #822828;">
+                    <div class="icon-circle-tonala" style="background-color: #212529;">
+                        <i class="bi bi-envelope-paper-heart-fill" style="color: #c59b27;"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-0">Agenda de Correos</h5>
+                        <small class="text-white-50">Cuentas Departamentales</small>
+                    </div>
+                </div>
+                <div class="card-module-body">
+                    <div>
+                        <span class="badge mb-2 bg-success text-white">
+                            <i class="bi bi-plus-slash-minus me-1"></i> Agregar y Borrar Correos Fijos
+                        </span>
+                        <p class="text-secondary small mb-3">
+                            Administrar las direcciones de correo oficiales fijas para Ecología, Reglamentos y Protección Civil, eliminando errores de dedo en el despacho de oficios.
+                        </p>
+                    </div>
+                    <a th:href="@{/agenda-correos}" class="btn btn-tonala-gold text-white w-100 fw-bold">
+                        <i class="bi bi-journal-bookmark-fill me-1"></i> Administrar Agenda de Correos
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- C. GESTIÓN DE USUARIOS Y ROLES (Exclusivo Super Administrador) -->
+        <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
+            <div class="card card-module">
+                <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
+                    <div class="icon-circle-tonala">
                         <i class="bi bi-people-fill"></i>
                     </div>
                     <div>
-                        <h5 class="mb-0">Usuarios y Roles</h5>
-                        <small class="text-white-50">Control de Acceso</small>
+                        <h5 class="mb-0">Usuarios y Accesos</h5>
+                        <small class="text-white-50">Control de Personal</small>
                     </div>
                 </div>
                 <div class="card-module-body">
                     <div>
                         <span class="badge bg-dark text-white border border-secondary mb-2">
-                            <i class="bi bi-key-fill me-1" style="color: #c59b27;"></i> Seguridad BCrypt
+                            <i class="bi bi-key-fill me-1" style="color: #c59b27;"></i> Cuentas y Contraseñas
                         </span>
                         <p class="text-secondary small mb-3">
-                            Alta de personal por número de empleado, asignación de contraseñas seguras y configuración granular de permisos por módulo.
+                            Alta y baja de operadores por número de empleado, asignación de contraseñas seguras y vinculación a roles.
                         </p>
                     </div>
                     <div class="d-flex gap-2">
@@ -374,6 +387,31 @@
                             <i class="bi bi-shield-lock me-1"></i> Roles
                         </a>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- D. DÍAS INHÁBILES MUNICIPALES -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card card-module">
+                <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
+                    <div class="icon-circle-tonala" style="background-color: #212529;">
+                        <i class="bi bi-calendar-event-fill" style="color: #c59b27;"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-0">Días Inhábiles</h5>
+                        <small class="text-white-50">Calendario Oficial</small>
+                    </div>
+                </div>
+                <div class="card-module-body">
+                    <div>
+                        <p class="text-secondary small mb-3">
+                            Gestión de días festivos oficiales y no laborables del Ayuntamiento de Tonalá para excluir de los plazos legales y cómputo del semáforo.
+                        </p>
+                    </div>
+                    <a th:href="@{/dias-inhabiles}" class="btn btn-outline-dark w-100">
+                        <i class="bi bi-calendar3 me-1"></i> Gestionar Calendario Inhábil
+                    </a>
                 </div>
             </div>
         </div>

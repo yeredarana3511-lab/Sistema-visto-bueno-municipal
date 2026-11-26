@@ -30,6 +30,9 @@ public class BitacoraAuditoriaController {
 
     @GetMapping
     public String listar(Model model, org.springframework.security.core.Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
+            return "redirect:/inicio?denegado=true";
+        }
         model.addAttribute("registros", service.listarTodas());
         if (auth != null) {
             usuarioSistemaRepository.findByNumeroEmpleado(auth.getName())

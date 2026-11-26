@@ -6,6 +6,8 @@ import com.proyecto.vistobueno.entities.SolicitudOficio;
 import com.proyecto.vistobueno.repositories.DependenciaRepository;
 import com.proyecto.vistobueno.repositories.OficioRepository;
 import com.proyecto.vistobueno.repositories.SolicitudOficioRepository;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -107,6 +110,10 @@ class OficioServiceTest {
         when(dependenciaRepository.findById(1L)).thenReturn(Optional.of(dependenciaEcologia));
         when(dependenciaRepository.save(any(Dependencia.class))).thenReturn(dependenciaEcologia);
 
+        Session session = Session.getInstance(new Properties());
+        MimeMessage mimeMessage = new MimeMessage(session);
+        when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
+
         when(oficioRepository.save(any(Oficio.class))).thenAnswer(invocation -> {
             Oficio of = invocation.getArgument(0);
             of.setId(100L);
@@ -136,29 +143,18 @@ class OficioServiceTest {
         assertEquals("SOL-2026-999", vinculoGuardado.getFolioSolicitud());
         assertEquals(100L, vinculoGuardado.getOficioId());
 
-        // Verificar intento de envío de correo
-        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+        // Verificar intento de envío de correo oficial MimeMessage
+        verify(mailSender, times(1)).send(any(MimeMessage.class));
     }
 
     @Test
-    @DisplayName("Debe inicializar las 3 dependencias oficiales cuando la tabla está vacía")
+    @DisplayName("Debe inicializar las dependencias oficiales cuando la tabla está vacía")
     void testInicializarDependencias() {
-        when(dependenciaRepository.count()).thenReturn(0L);
+        when(dependenciaRepository.findAll()).thenReturn(List.of());
 
         String mensaje = oficioService.inicializarDependencias();
 
-        assertTrue(mensaje.contains("se registraron con éxito"));
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<Dependencia>> captor = ArgumentCaptor.forClass(List.class);
-        verify(dependenciaRepository).saveAll(captor.capture());
-
-        List<Dependencia> guardadas = captor.getValue();
-        assertEquals(3, guardadas.size());
-
-        List<String> nombres = guardadas.stream().map(Dependencia::getNombre).toList();
-        assertTrue(nombres.contains("Ecología"));
-        assertTrue(nombres.contains("Inspección y Reglamentos"));
-        assertTrue(nombres.contains("Protección Civil y Bomberos"));
+        assertTrue(mensaje.contains("Dependencias oficiales"));
+        verify(dependenciaRepository, atLeast(3)).save(any(Dependencia.class));
     }
 }

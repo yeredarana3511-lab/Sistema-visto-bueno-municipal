@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dictamen Registrado con Éxito - Gobierno de Tonalá</title>
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <!-- Tonalá Theme CSS -->
+    <link rel="stylesheet" th:href="@{/css/tonala-theme.css}">
+    <style>
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+    </style>
+</head>
+<body class="py-5">
+
+<div class="container" style="max-width: 680px;">
+
+    <div class="card shadow border-0 overflow-hidden" style="border-radius: 8px;">
+        <div class="bg-white text-center py-3 px-4 border-bottom" style="border-bottom: 2px solid #c59b27 !important;">
+            <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="max-height: 65px; width: auto;">
+        </div>
+
+        <div class="card-body p-4 p-md-5 text-center">
+
+            <!-- Icono Dinámico de Éxito -->
+            <div th:if="${sentido == 'APROBADO'}" class="text-success mb-3">
+                <i class="bi bi-check-circle-fill" style="font-size: 4rem;"></i>
+            </div>
+            <div th:if="${sentido != 'APROBADO'}" class="text-danger mb-3">
+                <i class="bi bi-x-circle-fill" style="font-size: 4rem;"></i>
+            </div>
+
+            <h3 class="fw-bold text-dark mb-2">¡Respuesta Registrada con Éxito!</h3>
+            <p class="text-secondary mb-4">
+                El dictamen oficial ha sido recibido y registrado en la bandeja de entrada del Sistema de Visto Bueno Municipal de Padrón y Licencias de Tonalá.
+            </p>
+
+            <!-- Resumen Oficial -->
+            <div class="bg-light p-3 rounded border text-start mb-4">
+                <div class="row g-2 small">
+                    <div class="col-sm-6">
+                        <span class="text-muted">Folio de Oficio:</span>
+                        <div class="fw-bold fs-6" style="color: #822828;" th:text="${oficio.folioOficio}">OF-001</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">Resolución Emitida:</span>
+                        <div>
+                            <span th:if="${sentido == 'APROBADO'}" class="badge bg-success fs-6 py-1 px-3">
+                                <i class="bi bi-check-circle-fill me-1"></i> APROBADO / AUTORIZADO
+                            </span>
+                            <span th:if="${sentido != 'APROBADO'}" class="badge bg-danger fs-6 py-1 px-3">
+                                <i class="bi bi-x-circle-fill me-1"></i> DENEGADO / NO AUTORIZADO
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">Dependencia Emisora:</span>
+                        <div class="fw-semibold text-dark" th:text="${oficio.dependencia.nombre}">Ecología</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">No. Dictamen / Oficio Respuesta:</span>
+                        <div class="fw-bold text-dark" th:text="${oficio.numeroRespuesta}">RESP-001</div>
+                    </div>
+                    <div class="col-12 border-top pt-2 mt-2" th:if="${oficio.observacionesRespuesta != null && !oficio.observacionesRespuesta.isBlank()}">
+                        <span class="text-muted">Observaciones Asentadas:</span>
+                        <div class="text-dark small" th:text="${oficio.observacionesRespuesta}"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-info border-0 small py-2 mb-4">
+                <i class="bi bi-info-circle-fill me-1"></i>
+                Puede cerrar esta ventana con seguridad. La Coordinación de Padrón y Licencias ha sido notificada automáticamente.
+            </div>
+
+            <div class="d-flex justify-content-center gap-2">
+                <button type="button" class="btn btn-outline-dark btn-sm px-4" onclick="window.print()">
+                    <i class="bi bi-printer me-1"></i> Imprimir Acuse de Envío
+                </button>
+            </div>
+
+        </div>
+
+        <div class="card-footer bg-dark text-white text-center py-2 small" style="font-size: 0.78rem;">
+            H. Ayuntamiento Constitucional de Tonalá, Jalisco &bull; Sistema Oficial de Visto Bueno Municipal
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

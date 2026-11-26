@@ -26,6 +26,50 @@ public class ContactoCorreoController {
     }
 
     /**
+     * Vista de administración técnica de agenda de correos oficiales (Exclusivo Superadministrador)
+     */
+    @GetMapping("/agenda-correos")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public String verAgendaCorreos(org.springframework.ui.Model model, org.springframework.security.core.Authentication auth) {
+        model.addAttribute("contactos", contactoCorreoRepository.findAllByOrderByAliasAsc());
+        return "agenda_correos";
+    }
+
+    /**
+     * Guarda una nueva dirección en la agenda desde el formulario web
+     */
+    @PostMapping("/agenda-correos/guardar")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public String guardarContactoWeb(@RequestParam("alias") String alias,
+                                     @RequestParam("correo") String correo,
+                                     @RequestParam(value = "institucion", required = false) String institucion,
+                                     RedirectAttributes redirectAttributes) {
+        if (alias == null || alias.isBlank() || correo == null || correo.isBlank()) {
+            redirectAttributes.addFlashAttribute("mensajeError", "El alias y correo son obligatorios.");
+            return "redirect:/agenda-correos";
+        }
+        ContactoCorreo contacto = new ContactoCorreo(alias.trim(), correo.trim(), (institucion != null ? institucion.trim() : "General"));
+        contactoCorreoRepository.save(contacto);
+        redirectAttributes.addFlashAttribute("mensajeExito", "Dirección oficial '" + alias + "' registrada exitosamente en la agenda.");
+        return "redirect:/agenda-correos";
+    }
+
+    /**
+     * Elimina una dirección de la agenda desde el formulario web
+     */
+    @PostMapping("/agenda-correos/eliminar/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public String eliminarContactoWeb(@PathVariable("id") Long id, RedirectAttributes redirectAttributes) {
+        try {
+            contactoCorreoRepository.deleteById(id);
+            redirectAttributes.addFlashAttribute("mensajeExito", "Dirección eliminada correctamente de la agenda.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("mensajeError", "Error al eliminar dirección: " + e.getMessage());
+        }
+        return "redirect:/agenda-correos";
+    }
+
+    /**
      * Endpoint API para consultar todas las direcciones de correo fijas guardadas
      */
     @GetMapping("/api/contactos-correo")
@@ -35,10 +79,11 @@ public class ContactoCorreoController {
     }
 
     /**
-     * Endpoint API para guardar una nueva dirección de correo fija
+     * Endpoint API para guardar una nueva dirección de correo fija (Exclusivo Administrador)
      */
     @PostMapping("/api/contactos-correo/guardar")
     @ResponseBody
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> guardarContacto(@RequestParam("alias") String alias,
                                              @RequestParam("correo") String correo,
                                              @RequestParam(value = "institucion", required = false) String institucion) {
@@ -51,10 +96,11 @@ public class ContactoCorreoController {
     }
 
     /**
-     * Endpoint API para eliminar una dirección fija guardada
+     * Endpoint API para eliminar una dirección fija guardada (Exclusivo Administrador)
      */
     @PostMapping("/api/contactos-correo/eliminar/{id}")
     @ResponseBody
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> eliminarContacto(@PathVariable("id") Long id) {
         try {
             contactoCorreoRepository.deleteById(id);

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emisión de Dictamen Oficial - Gobierno de Tonalá</title>
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <!-- Tonalá Theme CSS -->
+    <link rel="stylesheet" th:href="@{/css/tonala-theme.css}">
+    <style>
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        .cuadro-opcion {
+            cursor: pointer;
+            border: 3px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.2s ease-in-out;
+            background-color: #ffffff;
+            height: 100%;
+        }
+        .cuadro-opcion:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .cuadro-aprobado.seleccionado {
+            border-color: #198754 !important;
+            background-color: #f1faf5 !important;
+            box-shadow: 0 0 0 4px rgba(25, 135, 84, 0.25) !important;
+        }
+        .cuadro-denegado.seleccionado {
+            border-color: #dc3545 !important;
+            background-color: #fdf2f2 !important;
+            box-shadow: 0 0 0 4px rgba(220, 53, 69, 0.25) !important;
+        }
+    </style>
+</head>
+<body class="py-4">
+
+<div class="container" style="max-width: 780px;">
+
+    <!-- Tarjeta Principal del Dictamen -->
+    <div class="card shadow border-0 overflow-hidden" style="border-radius: 8px;">
+
+        <!-- Cabecera Institucional Oficial -->
+        <div class="bg-white text-center py-3 px-4 border-bottom" style="border-bottom: 2px solid #c59b27 !important;">
+            <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="max-height: 65px; width: auto;">
+        </div>
+
+        <div class="card-header-tonala text-white py-3 px-4 text-center">
+            <h4 class="fw-bold mb-1 fs-5">GOBIERNO MUNICIPAL DE TONALÁ, JALISCO</h4>
+            <div class="small text-white-50">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</div>
+            <div class="badge bg-light text-dark mt-2 fw-semibold">Emisión de Dictamen Oficial de Dependencia Externa</div>
+        </div>
+
+        <div class="card-body p-4 p-md-5">
+
+            <!-- Ficha Técnica del Expediente -->
+            <div class="bg-light p-3 rounded border mb-4">
+                <div class="row g-2 small">
+                    <div class="col-sm-6">
+                        <span class="text-muted">Folio de Oficio Oficial:</span>
+                        <div class="fw-bold fs-6" style="color: #822828;" th:text="${oficio.folioOficio}">OF-001</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">Dependencia Destinataria:</span>
+                        <div class="fw-bold text-dark" th:text="${oficio.dependencia.nombre}">Ecología</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">Expediente / Solicitud:</span>
+                        <div class="fw-semibold text-dark" th:text="${folioSolicitud}">SOL-001</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-muted">Establecimiento Solicitante:</span>
+                        <div class="fw-semibold text-dark" th:text="${razonSocial}">Establecimiento</div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="small text-muted mb-4">
+                Como autoridad competente, seleccione la resolución técnica que corresponde a este expediente.
+                Su dictamen se ingresará de forma instantánea en la bandeja de entrada municipal:
+            </p>
+
+            <form th:action="@{/buzon/responder}" method="post" id="formRespuestaDependencia">
+                <input type="hidden" name="oficioId" th:value="${oficio.id}">
+                <input type="hidden" name="folioOficio" th:value="${oficio.folioOficio}">
+                <input type="hidden" id="sentidoRespuesta" name="sentidoRespuesta" th:value="${sentidoInicial}">
+
+                <!-- Selector de Cuadros Aprobado / Denegado -->
+                <div class="row g-3 mb-4">
+                    <!-- Cuadrito APROBADO -->
+                    <div class="col-sm-6">
+                        <div id="btnAprobado" class="cuadro-opcion cuadro-aprobado text-center"
+                             th:classappend="${sentidoInicial == 'APROBADO' ? 'seleccionado' : ''}"
+                             onclick="seleccionarSentido('APROBADO')">
+                            <div class="fs-1 text-success mb-2">
+                                <i class="bi bi-check-square-fill" id="iconoAprobado"></i>
+                            </div>
+                            <h5 class="fw-bold text-success mb-1">[ ☑ ] APROBADO</h5>
+                            <div class="small fw-semibold text-success text-uppercase">Dictamen Favorable</div>
+                            <p class="small text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+                                Cumple con las disposiciones técnicas y reglamentarias para su visto bueno.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Cuadrito DENEGADO -->
+                    <div class="col-sm-6">
+                        <div id="btnDenegado" class="cuadro-opcion cuadro-denegado text-center"
+                             th:classappend="${sentidoInicial == 'RECHAZADO' ? 'seleccionado' : ''}"
+                             onclick="seleccionarSentido('RECHAZADO')">
+                            <div class="fs-1 text-danger mb-2">
+                                <i class="bi bi-x-square-fill" id="iconoDenegado"></i>
+                            </div>
+                            <h5 class="fw-bold text-danger mb-1">[ ☒ ] DENEGADO</h5>
+                            <div class="small fw-semibold text-danger text-uppercase">Dictamen No Favorable</div>
+                            <p class="small text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+                                No cumple los requerimientos o requiere subsanar observaciones técnicas.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campo Número de Respuesta / Oficio Emitido -->
+                <div class="mb-3">
+                    <label for="numeroRespuesta" class="form-label fw-bold small text-secondary">
+                        Número de Oficio o Dictamen de su Dependencia:
+                    </label>
+                    <input type="text" id="numeroRespuesta" name="numeroRespuesta" class="form-control"
+                           placeholder="Ej. OF-ECO-2026-042 o número de memorándum oficial"
+                           th:value="${oficio.numeroRespuesta}">
+                    <div class="form-text small">Si se deja vacío, el sistema asignará automáticamente la secuencia oficial.</div>
+                </div>
+
+                <!-- Campo Observaciones Técnicas / Fundamentación -->
+                <div class="mb-4">
+                    <label for="observacionesRespuesta" class="form-label fw-bold small text-secondary">
+                        Observaciones, Motivos o Condicionantes Técnicas:
+                    </label>
+                    <textarea id="observacionesRespuesta" name="observacionesRespuesta" class="form-control" rows="4"
+                              placeholder="Indique las condiciones técnicas bajo las cuales se autoriza, o el motivo detallado de la denegación..."
+                              th:text="${oficio.observacionesRespuesta}"></textarea>
+                </div>
+
+                <!-- Botón de Envío -->
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-tonala-primary py-3 fw-bold fs-6 shadow-sm">
+                        <i class="bi bi-send-check-fill me-2"></i> Confirmar y Enviar Respuesta a la Bandeja de Entrada
+                    </button>
+                </div>
+            </form>
+
+        </div>
+
+        <!-- Pie Institucional -->
+        <div class="card-footer bg-dark text-white text-center py-3 small" style="font-size: 0.78rem;">
+            H. Ayuntamiento Constitucional de Tonalá, Jalisco &bull; Sistema Oficial de Visto Bueno Municipal
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function seleccionarSentido(sentido) {
+        document.getElementById('sentidoRespuesta').value = sentido;
+        const boxAprobado = document.getElementById('btnAprobado');
+        const boxDenegado = document.getElementById('btnDenegado');
+
+        if (sentido === 'APROBADO') {
+            boxAprobado.classList.add('seleccionado');
+            boxDenegado.classList.remove('seleccionado');
+        } else {
+            boxDenegado.classList.add('seleccionado');
+            boxAprobado.classList.remove('seleccionado');
+        }
+    }
+</script>
+
+</body>
+</html>

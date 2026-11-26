@@ -29,29 +29,38 @@
                         <i class="bi bi-house-door-fill me-1"></i> Inicio
                     </a>
                 </li>
-                <li class="nav-item">
+
+                <!-- MÓDULOS OPERATIVOS (Exclusivos Secretaría y Supervisor; Ocultos para Superadministrador) -->
+                <li sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
                     <a class="nav-link" th:classappend="${activeTab == 'solicitudes'} ? 'active' : ''" th:href="@{/solicitudes}">
                         <i class="bi bi-file-earmark-text-fill me-1"></i> Solicitudes y OCR
                     </a>
                 </li>
-                <li class="nav-item">
+                <li sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
                     <a class="nav-link" th:classappend="${activeTab == 'oficios'} ? 'active' : ''" th:href="@{/oficios}">
                         <i class="bi bi-stoplights-fill me-1"></i> Seguimiento Oficios
                     </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${activeTab == 'dias-inhabiles'} ? 'active' : ''" th:href="@{/dias-inhabiles}">
-                        <i class="bi bi-calendar-event me-1"></i> Días Inhábiles
+                <li sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
+                    <a class="nav-link" th:classappend="${activeTab == 'buzon'} ? 'active' : ''" th:href="@{/buzon}">
+                        <i class="bi bi-mailbox2 me-1"></i> Buzón de Respuestas
+                    </a>
+                </li>
+                <li sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
+                    <a class="nav-link" th:classappend="${activeTab == 'auditoria'} ? 'active' : ''" th:href="@{/auditoria}">
+                        <i class="bi bi-journal-check me-1"></i> Auditoría
+                    </a>
+                </li>
+
+                <!-- MÓDULOS TÉCNICOS Y ADMINISTRATIVOS (Exclusivos Super Administrador) -->
+                <li sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
+                    <a class="nav-link" th:classappend="${activeTab == 'plantillas'} ? 'active' : ''" th:href="@{/plantillas}">
+                        <i class="bi bi-file-earmark-code me-1"></i> Plantillas y Firmas
                     </a>
                 </li>
                 <li sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
-                    <a class="nav-link" th:classappend="${activeTab == 'plantillas'} ? 'active' : ''" th:href="@{/plantillas}">
-                        <i class="bi bi-file-earmark-code me-1"></i> Plantillas
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" th:classappend="${activeTab == 'auditoria'} ? 'active' : ''" th:href="@{/auditoria}">
-                        <i class="bi bi-journal-check me-1"></i> Auditoría
+                    <a class="nav-link" th:classappend="${activeTab == 'agenda-correos'} ? 'active' : ''" th:href="@{/agenda-correos}">
+                        <i class="bi bi-envelope-paper-heart-fill me-1"></i> Agenda de Correos
                     </a>
                 </li>
                 <li sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
@@ -62,6 +71,11 @@
                 <li sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="nav-item">
                     <a class="nav-link" th:classappend="${activeTab == 'roles'} ? 'active' : ''" th:href="@{/roles}">
                         <i class="bi bi-shield-lock-fill me-1"></i> Roles
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeTab == 'dias-inhabiles'} ? 'active' : ''" th:href="@{/dias-inhabiles}">
+                        <i class="bi bi-calendar-event me-1"></i> Días Inhábiles
                     </a>
                 </li>
             </ul>

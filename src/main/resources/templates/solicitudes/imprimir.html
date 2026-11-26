@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formato Oficial de Folio y Dictamen - Gobierno de Tonalá</title>
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #212529;
+        }
+        .documento-oficial {
+            max-width: 800px;
+            margin: 30px auto;
+            background: #ffffff;
+            border: 2px solid #822828;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 40px;
+            border-radius: 6px;
+        }
+        .header-tonala-border {
+            border-bottom: 3px solid #822828;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .badge-resolucion {
+            font-size: 1.1rem;
+            padding: 8px 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        @media print {
+            body {
+                background: none;
+                margin: 0;
+                padding: 0;
+            }
+            .documento-oficial {
+                border: 1px solid #000;
+                box-shadow: none;
+                margin: 0;
+                width: 100%;
+                max-width: 100%;
+                padding: 20px;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Barra Superior Flotante para Impresión (No Imprimible) -->
+<div class="no-print bg-dark text-white py-2 sticky-top shadow-sm">
+    <div class="container d-flex justify-content-between align-items-center">
+        <div>
+            <i class="bi bi-file-earmark-check me-2" style="color: #c59b27;"></i>
+            <strong>Formato Oficial de Visto Bueno Municipal</strong> &bull; Folio: <span th:text="${solicitud.folioSolicitud}"></span>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-warning btn-sm fw-bold" onclick="window.print()">
+                <i class="bi bi-printer-fill me-1"></i> Imprimir Documento
+            </button>
+            <a th:href="@{/solicitudes}" class="btn btn-outline-light btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Volver al Sistema
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="documento-oficial">
+
+    <!-- Encabezado Institucional -->
+    <div class="header-tonala-border d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="max-height: 75px; width: auto;">
+        <div class="text-end">
+            <h4 class="fw-bold mb-0" style="color: #822828;">GOBIERNO MUNICIPAL DE TONALÁ</h4>
+            <div class="small fw-semibold text-dark">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO</div>
+            <div class="small text-muted">ADMINISTRACIÓN CONSTITUCIONAL 2024 - 2027</div>
+        </div>
+    </div>
+
+    <!-- Título y Folio Central -->
+    <div class="text-center mb-4">
+        <span class="badge" style="background-color: #212529; color: #c59b27; font-size: 0.85rem; letter-spacing: 1px;">
+            CONSTANCIA OFICIAL DE TRÁMITE
+        </span>
+        <h3 class="fw-bold mt-2" style="color: #822828;">ACUSE DE RESOLUCIÓN DE VISTO BUENO MUNICIPAL</h3>
+        <p class="text-muted small">Folio Único de Control Institucional</p>
+        <div class="d-inline-block border border-2 border-danger rounded px-4 py-2 bg-light">
+            <span class="fs-4 fw-bold" style="color: #822828;" th:text="${solicitud.folioSolicitud}">SOL-R2735</span>
+        </div>
+    </div>
+
+    <!-- Sentido de la Resolución -->
+    <div class="text-center my-3">
+        <div th:if="${solicitud.estado == 'EN_PROCESO'}" class="badge bg-success badge-resolucion text-uppercase shadow-sm">
+            <i class="bi bi-check-circle-fill me-1"></i> DICTAMEN: APROBADO / FAVORABLE (VISTO BUENO CONCEDIDO)
+        </div>
+        <div th:if="${solicitud.estado == 'CERRADO'}" class="badge bg-danger badge-resolucion text-uppercase shadow-sm">
+            <i class="bi bi-x-circle-fill me-1"></i> DICTAMEN: NO FAVORABLE / RECHAZADO
+        </div>
+        <div th:if="${solicitud.estado != 'EN_PROCESO' and solicitud.estado != 'CERRADO'}" class="badge bg-primary badge-resolucion text-uppercase shadow-sm">
+            <i class="bi bi-clock-history me-1"></i> TRÁMITE EN EVALUACIÓN TÉCNICA
+        </div>
+    </div>
+
+    <!-- Ficha Técnica del Contribuyente y Establecimiento -->
+    <div class="card border mb-4">
+        <div class="card-header bg-light py-2 fw-semibold small text-uppercase" style="color: #822828;">
+            <i class="bi bi-building me-1"></i> Datos Oficiales del Establecimiento Registrado
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-bordered table-sm mb-0 small">
+                <tbody>
+                    <tr>
+                        <th class="table-light ps-3" style="width: 32%;">Folio Contribuyente / Control:</th>
+                        <td style="width: 68%;" class="fw-bold" th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.folioContribuyente : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <th class="table-light ps-3">Razón Social / Nombre Comercial:</th>
+                        <td class="fw-bold" th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.razonSocial : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <th class="table-light ps-3">Propietario / Titular:</th>
+                        <td th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.propietario : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <th class="table-light ps-3">Giro Comercial Dictaminado:</th>
+                        <td th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.giro : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <th class="table-light ps-3">Ubicación del Domicilio:</th>
+                        <td th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.direccion : 'N/A'}"></td>
+                    </tr>
+                    <tr>
+                        <th class="table-light ps-3">Fecha y Hora de Registro:</th>
+                        <td th:text="${#temporals.format(solicitud.fechaRegistro, 'dd/MM/yyyy HH:mm:ss')}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Oficios Municipales Vinculados -->
+    <div th:if="${not #lists.isEmpty(solicitud.solicitudOficios)}" class="mb-4">
+        <h6 class="fw-bold small text-uppercase text-secondary mb-2">
+            <i class="bi bi-diagram-3 me-1"></i> Dependencias Técnicas Dictaminadoras:
+        </h6>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Folio de Oficio</th>
+                        <th>Dependencia Municipal</th>
+                        <th>Sentido Emitido</th>
+                        <th>No. Oficio Respuesta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="vinculo : ${solicitud.solicitudOficios}">
+                        <td class="fw-bold" style="color: #822828;" th:text="${vinculo.oficio.folioOficio}">OF-001</td>
+                        <td th:text="${vinculo.oficio.dependencia.nombre}">Ecología</td>
+                        <td>
+                            <span th:if="${vinculo.oficio.sentidoRespuesta == 'APROBADO'}" class="badge bg-success">Aprobado</span>
+                            <span th:if="${vinculo.oficio.sentidoRespuesta == 'RECHAZADO'}" class="badge bg-danger">Denegado</span>
+                            <span th:if="${vinculo.oficio.sentidoRespuesta == null}" class="badge bg-secondary">Registrado</span>
+                        </td>
+                        <td th:text="${vinculo.oficio.numeroRespuesta != null ? vinculo.oficio.numeroRespuesta : 'En cómputo'}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Fundamento y Certificación -->
+    <p class="small text-secondary mb-4" style="line-height: 1.5; text-align: justify;">
+        El presente documento oficial certifica el estado legal y técnico de la solicitud de Visto Bueno Municipal de conformidad con lo establecido en el Reglamento de Giros Comerciales, Industriales y de Prestación de Servicios, así como las disposiciones ambientales, de seguridad y protección civil del Municipio de Tonalá, Jalisco.
+    </p>
+
+    <!-- Bloque de Firma Digital Oficial del Director -->
+    <div class="text-center mt-4 pt-3 border-top" style="max-width: 400px; margin: 0 auto;">
+        <div class="mb-2">
+            <img th:src="@{/images/firma_director.png}" alt="Firma Digital Director" style="max-height: 75px; width: auto; display: block; margin: 0 auto;">
+        </div>
+        <div class="fw-bold text-dark text-uppercase small" th:text="${nombreDirector != null ? nombreDirector : 'Lic. Roberto Carlos Morales Gómez'}">
+            Lic. Roberto Carlos Morales Gómez
+        </div>
+        <div class="small text-secondary" style="font-size: 0.8rem;" th:text="${cargoDirector != null ? cargoDirector : 'Director de Padrón, Licencias y Visto Bueno Municipal'}">
+            Director de Padrón, Licencias y Visto Bueno Municipal
+        </div>
+        <div class="small text-muted" style="font-size: 0.72rem;">H. Ayuntamiento Constitucional de Tonalá, Jalisco</div>
+    </div>
+
+    <!-- Pie del documento oficial -->
+    <div class="text-center text-muted border-top mt-4 pt-3" style="font-size: 0.72rem;">
+        Palacio Municipal &bull; Calle Hidalgo #21, Tonalá Centro &bull; C.P. 45400 &bull; Tel. (33) 3586 6000 &bull; www.tonala.gob.mx
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -168,8 +168,8 @@
                             </div>
                         </div>
 
-                        <div class="border rounded bg-light p-2 mb-3 text-center" style="max-height: 480px; overflow: auto;">
-                            <img th:src="@{${solicitud.rutaImagen}}" id="imagenDetalleOcr" class="img-fluid rounded border shadow-sm" alt="Documento Escaneado" style="max-height: 420px; transition: transform 0.2s ease; transform-origin: top center;">
+                        <div class="border rounded bg-light p-2 mb-3 text-center" style="max-height: 520px; overflow: auto; cursor: grab;" id="contenedorDetalleOcr">
+                            <img th:src="@{${solicitud.rutaImagen}}" id="imagenDetalleOcr" class="rounded border shadow-sm" alt="Documento Escaneado" style="width: 100%; max-width: none; height: auto; transition: width 0.15s ease;">
                         </div>
 
                         <div class="mt-2">
@@ -199,11 +199,11 @@
 
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<!-- Script de Zoom Detalle -->
+<!-- Script de Zoom Detalle sin Recortes y con Arrastre -->
 <script>
     let escalaDetalle = 1.0;
     function ajustarZoomDetalle(delta) {
-        escalaDetalle = Math.max(0.5, Math.min(3.5, escalaDetalle + delta));
+        escalaDetalle = Math.max(0.5, Math.min(3.5, Math.round((escalaDetalle + delta) * 100) / 100));
         aplicarZoomDetalle();
     }
     function restablecerZoomDetalle() {
@@ -214,16 +214,48 @@
         const img = document.getElementById('imagenDetalleOcr');
         const txt = document.getElementById('zoomDetalleTexto');
         if (img) {
-            img.style.transform = `scale(${escalaDetalle})`;
-            if (escalaDetalle > 1.0) {
-                img.style.maxHeight = 'none';
-            } else {
-                img.style.maxHeight = '420px';
-            }
+            const porcentaje = Math.round(escalaDetalle * 100);
+            img.style.width = porcentaje + '%';
+            img.style.maxWidth = 'none';
+            img.style.maxHeight = 'none';
+            img.style.height = 'auto';
+            img.style.transform = 'none';
         }
         if (txt) {
             txt.textContent = Math.round(escalaDetalle * 100) + '%';
         }
+    }
+
+    const contenedorDetalle = document.getElementById('contenedorDetalleOcr');
+    if (contenedorDetalle) {
+        let isDown = false;
+        let startX, startY, scrollLeft, scrollTop;
+        contenedorDetalle.addEventListener('mousedown', (e) => {
+            isDown = true;
+            contenedorDetalle.style.cursor = 'grabbing';
+            startX = e.pageX - contenedorDetalle.offsetLeft;
+            startY = e.pageY - contenedorDetalle.offsetTop;
+            scrollLeft = contenedorDetalle.scrollLeft;
+            scrollTop = contenedorDetalle.scrollTop;
+        });
+        contenedorDetalle.addEventListener('mouseleave', () => {
+            isDown = false;
+            contenedorDetalle.style.cursor = 'grab';
+        });
+        contenedorDetalle.addEventListener('mouseup', () => {
+            isDown = false;
+            contenedorDetalle.style.cursor = 'grab';
+        });
+        contenedorDetalle.addEventListener('mousemove', (e) => {
+            if (!isDown) return;
+            e.preventDefault();
+            const x = e.pageX - contenedorDetalle.offsetLeft;
+            const y = e.pageY - contenedorDetalle.offsetTop;
+            const walkX = (x - startX);
+            const walkY = (y - startY);
+            contenedorDetalle.scrollLeft = scrollLeft - walkX;
+            contenedorDetalle.scrollTop = scrollTop - walkY;
+        });
     }
 </script>
 </body>

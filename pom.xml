@@ -81,6 +81,13 @@
 			<version>5.2.5</version>
 		</dependency>
 
+		<!-- Tess4J: Motor OCR Real para extracción de texto en imágenes -->
+		<dependency>
+			<groupId>net.sourceforge.tess4j</groupId>
+			<artifactId>tess4j</artifactId>
+			<version>5.10.0</version>
+		</dependency>
+
 		<!-- Testing -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

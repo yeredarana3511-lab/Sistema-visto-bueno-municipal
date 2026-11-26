@@ -28,6 +28,9 @@ public class SolicitudController {
     private final OcrService ocrService;
     private final UsuarioSistemaRepository usuarioRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.proyecto.vistobueno.services.ConfiguracionInstitucionalService configService;
+
     public SolicitudController(SolicitudService solicitudService,
                                OcrService ocrService,
                                UsuarioSistemaRepository usuarioRepository) {
@@ -41,6 +44,9 @@ public class SolicitudController {
      */
     @GetMapping
     public String listar(Model model, Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
+            return "redirect:/inicio?denegado=true";
+        }
         cargarUsuarioActual(model, auth);
         List<Solicitud> lista = solicitudService.listarTodas();
         model.addAttribute("solicitudes", lista);
@@ -52,6 +58,9 @@ public class SolicitudController {
      */
     @GetMapping("/nueva")
     public String nuevaSolicitud(Model model, Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
+            return "redirect:/inicio?denegado=true";
+        }
         cargarUsuarioActual(model, auth);
         model.addAttribute("ocr", new OcrResultDTO());
         model.addAttribute("mostrarValidacion", false);
@@ -130,6 +139,22 @@ public class SolicitudController {
                 .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada: " + folio));
         model.addAttribute("solicitud", solicitud);
         return "solicitudes/detalle";
+    }
+
+    /**
+     * Formato Oficial de Impresión del Folio y Dictamen (Acceso público y para el tramitante)
+     */
+    @GetMapping("/imprimir/{folio}")
+    public String imprimirFolio(@PathVariable("folio") String folio, Model model) {
+        Solicitud solicitud = solicitudService.buscarPorFolio(folio)
+                .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada: " + folio));
+        model.addAttribute("solicitud", solicitud);
+        if (configService != null) {
+            model.addAttribute("nombreDirector", configService.getNombreDirector());
+            model.addAttribute("cargoDirector", configService.getCargoDirector());
+            model.addAttribute("firmaActiva", configService.isFirmaActiva());
+        }
+        return "solicitudes/imprimir";
     }
 
     /**
