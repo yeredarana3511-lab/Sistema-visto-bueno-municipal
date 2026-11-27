@@ -1,0 +1,60 @@
+# ==============================================================================
+# PLANTILLA DE CONFIGURACIÓN DE EJEMPLO - SISTEMA DE VISTO BUENO MUNICIPAL
+#
+# INSTRUCCIONES:
+# 1. Copie este archivo como 'application.properties' dentro de src/main/resources/
+# 2. Ajuste las credenciales de MariaDB y de correo según su entorno local.
+# ==============================================================================
+
+# Configuración de Base de Datos (MariaDB / MySQL)
+spring.datasource.url=jdbc:mariadb://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:sistema_visto_bueno}?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
+spring.datasource.username=${DB_USER:root}
+spring.datasource.password=${DB_PASSWORD:su_password_aqui}
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+
+# Hibernate DDL: 'update' para auto-crear y sincronizar tablas sin borrar datos existentes
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.open-in-view=true
+
+# Codificación UTF-8
+server.servlet.encoding.charset=UTF-8
+server.servlet.encoding.enabled=true
+server.servlet.encoding.force=true
+server.servlet.encoding.force-response=true
+spring.thymeleaf.encoding=UTF-8
+spring.messages.encoding=UTF-8
+
+# Límites de subida de archivos (imágenes de solicitudes y OCR)
+spring.servlet.multipart.max-file-size=15MB
+spring.servlet.multipart.max-request-size=15MB
+
+# ==============================================================================
+# SERVIDOR SMTP (GMAIL) - Requiere Contraseña de Aplicación de 16 caracteres
+# ==============================================================================
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=su_correo@gmail.com
+spring.mail.password=su_contrasenia_de_aplicacion_gmail
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+spring.mail.properties.mail.smtp.connectiontimeout=7000
+spring.mail.properties.mail.smtp.timeout=7000
+spring.mail.properties.mail.smtp.writetimeout=7000
+
+# Credenciales específicas de dependencias (para servicio multi-cuenta)
+dependencias.ecologia.correo=ecologiatonala9@gmail.com
+dependencias.ecologia.password=app_password_ecologia
+
+dependencias.proteccion.correo=proteccionbomberos75@gmail.com
+dependencias.proteccion.password=app_password_proteccion
+
+dependencias.inspeccion.correo=inspeccionreglamentos@gmail.com
+dependencias.inspeccion.password=app_password_inspeccion
+
+dependencias.padron.correo=padronlicenciastonala@gmail.com
+
+# Monitoreo de respuestas entrantes por Gmail (opcional)
+oficios.gmail.respuestas.cuenta=
+oficios.gmail.respuestas.clave=
