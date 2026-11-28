@@ -79,11 +79,11 @@ public class OficioService {
                 """;
     }
 
-    private static String enlaceRespuestaPorCorreo(String correo, String folio, String sentido) {
+    private static String enlaceRespuestaPorCorreo(String correo, String folio, String sentido, String referencia) {
         if (correo == null) {
             return "";
         }
-        String asunto = "Dictamen " + sentido + " - Oficio [" + folio + "]";
+        String asunto = "Dictamen " + sentido + " - Oficio [" + folio + "] [Ref:" + referencia + "]";
         String cuerpo = "Sentido del dictamen: " + sentido + "\r\nNúmero de oficio de respuesta: \r\nObservaciones: ";
         return org.springframework.web.util.HtmlUtils.htmlEscape("mailto:" + correo + "?subject="
                 + codificarComponenteCorreo(asunto) + "&body=" + codificarComponenteCorreo(cuerpo));
@@ -160,6 +160,10 @@ public class OficioService {
      * (Integración Gmail / JavaMailSender en formato HTML).
      */
     public boolean enviarCorreoOficio(String destinatario, String folioOficio, String contenidoDocumento) {
+        return enviarCorreoOficio(destinatario, folioOficio, contenidoDocumento, null);
+    }
+
+    private boolean enviarCorreoOficio(String destinatario, String folioOficio, String contenidoDocumento, String referencia) {
         if (destinatario == null || destinatario.trim().isEmpty()) {
             return false;
         }
@@ -192,10 +196,10 @@ public class OficioService {
             String dirCargo = (configService != null) ? configService.getCargoDirector() : "Director de Padrón, Licencias y Visto Bueno Municipal";
 
             String correoRespuesta = respuestasGmailService.correoParaRespuestas();
-            String urlAprobar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "APROBADO");
-            String urlDenegar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "RECHAZADO");
+            String urlAprobar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "APROBADO", referencia);
+            String urlDenegar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "RECHAZADO", referencia);
 
-            String seccionDictamen = correoRespuesta == null
+            String seccionDictamen = correoRespuesta == null || referencia == null
                     ? "<p>Para emitir su dictamen, responda a este correo conservando el folio en el asunto. "
                         + "Indique APROBADO o RECHAZADO y adjunte su oficio de respuesta si corresponde.</p>"
                     : "<div style=\"background-color: #f8fafc; border: 2px solid #822828; border-radius: 8px; padding: 22px 18px; margin: 24px 0; text-align: center;\">"
@@ -206,7 +210,7 @@ public class OficioService {
                     + "<td style=\"width: 50%; vertical-align: top; text-align: center;\">"
                     + "<a href=\"" + urlAprobar + "\" style=\"display: block; background-color: #ffffff; border: 3px solid #198754; border-radius: 8px; padding: 16px 10px; text-decoration: none; color: #198754; box-shadow: 0 3px 6px rgba(25,135,84,0.12);\">"
                     + "<div style=\"font-size: 28px; line-height: 1; margin-bottom: 6px; color: #198754;\">☑</div>"
-                    + "<div style=\"font-size: 15px; font-weight: bold; color: #198754; text-transform: uppercase;\">[ APROBADO ]</div>"
+                    + "<div style=\"font-size: 15px; font-weight: bold; color: #198754; text-transform: uppercase;\">APROBAR</div>"
                     + "<div style=\"font-size: 12px; font-weight: 600; color: #198754; margin-top: 3px;\">DICTAMEN FAVORABLE</div>"
                     + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Redactar respuesta favorable</div>"
                     + "</a>"
@@ -214,14 +218,14 @@ public class OficioService {
                     + "<td style=\"width: 50%; vertical-align: top; text-align: center;\">"
                     + "<a href=\"" + urlDenegar + "\" style=\"display: block; background-color: #ffffff; border: 3px solid #dc3545; border-radius: 8px; padding: 16px 10px; text-decoration: none; color: #dc3545; box-shadow: 0 3px 6px rgba(220,53,69,0.12);\">"
                     + "<div style=\"font-size: 28px; line-height: 1; margin-bottom: 6px; color: #dc3545;\">☒</div>"
-                    + "<div style=\"font-size: 15px; font-weight: bold; color: #dc3545; text-transform: uppercase;\">[ DENEGADO ]</div>"
+                    + "<div style=\"font-size: 15px; font-weight: bold; color: #dc3545; text-transform: uppercase;\">RECHAZAR</div>"
                     + "<div style=\"font-size: 12px; font-weight: 600; color: #dc3545; margin-top: 3px;\">DICTAMEN NO FAVORABLE</div>"
                     + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Redactar respuesta no favorable</div>"
                     + "</a>"
                     + "</td>"
                     + "</tr>"
                     + "</table>"
-                    + "<div style=\"margin-top: 14px; font-size: 11px; color: #6c757d;\">Si su navegador no abre el borrador, use Responder en Gmail y conserve el folio en el asunto. Indique APROBADO o RECHAZADO e incluya el oficio de respuesta y sus observaciones.</div>"
+                    + "<div style=\"margin-top: 14px; font-size: 11px; color: #6c757d;\">Conserve el asunto completo al enviar el borrador para que el sistema vincule su dictamen. Puede añadir el número de oficio y sus observaciones. Si el borrador no abre, use Responder en Gmail para que el equipo revise su respuesta.</div>"
                     + "</div>";
 
             String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 680px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
@@ -482,7 +486,7 @@ public class OficioService {
 
         // 5. Enviar correo de notificación si se especificó destinatario
         if (emailDestino != null && !emailDestino.isBlank()
-                && enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido)) {
+                && enviarOficioConReferencia(nuevoOficio, emailDestino.trim())) {
             nuevoOficio.setFechaEnvio(LocalDateTime.now());
             nuevoOficio = oficioRepository.save(nuevoOficio);
         }
@@ -519,7 +523,7 @@ public class OficioService {
         }
 
         if (emailDestino != null && !emailDestino.isBlank()
-                && enviarCorreoOficio(emailDestino.trim(), folioGenerado, contenido)) {
+                && enviarOficioConReferencia(nuevoOficio, emailDestino.trim())) {
             nuevoOficio.setFechaEnvio(LocalDateTime.now());
             nuevoOficio = oficioRepository.save(nuevoOficio);
         }
@@ -600,30 +604,77 @@ public class OficioService {
      * Reenvía un oficio existente por correo electrónico (Gmail) y actualiza el registro.
      */
     @Transactional
-    public boolean enviarCorreoOficioExistente(Long oficioId, String correoDestino) {
+    public ResultadoEnvio enviarCorreoOficioExistente(Long oficioId, String dependenciaEsperada) {
         Oficio oficio = oficioRepository.findById(oficioId)
-                .orElseThrow(() -> new RuntimeException("Oficio no encontrado: " + oficioId));
-
-        // Si no se proporcionó correo o viene vacío, usar automáticamente el correo oficial registrado en la dependencia
-        String correoFinal = (correoDestino != null && !correoDestino.trim().isEmpty())
-                ? correoDestino.trim()
-                : (oficio.getDependencia() != null ? oficio.getDependencia().getCorreoContacto() : null);
-        if (correoFinal == null || correoFinal.isBlank()) {
-            correoFinal = oficio.getEmailDestino();
+                .orElseThrow(() -> new IllegalArgumentException("El oficio seleccionado ya no está disponible."));
+        Dependencia dependencia = oficio.getDependencia();
+        if (dependencia == null || !OficioResumenDTO.codigoDependencia(dependencia).equals(dependenciaEsperada)) {
+            throw new IllegalArgumentException("El oficio seleccionado no corresponde a esa dependencia. Elige el oficio en la bandeja correcta.");
         }
 
-        if (correoFinal == null || correoFinal.isBlank()) {
-            throw new RuntimeException("No se encontró correo de contacto configurado para la dependencia " +
-                    (oficio.getDependencia() != null ? oficio.getDependencia().getNombre() : ""));
+        String correo = dependencia.getCorreoContacto();
+        if (correo == null || correo.isBlank()) {
+            throw new IllegalArgumentException("Configura el correo oficial de " + dependencia.getNombre() + " antes de enviar.");
         }
-
-        boolean exito = enviarCorreoOficio(correoFinal, oficio.getFolioOficio(), oficio.getContenidoDoc());
-        oficio.setEmailDestino(correoFinal);
-        if (exito) {
+        correo = correo.trim();
+        boolean enviado = enviarOficioConReferencia(oficio, correo);
+        if (enviado) {
+            oficio.setEmailDestino(correo);
             oficio.setFechaEnvio(LocalDateTime.now());
+            oficioRepository.save(oficio);
         }
-        oficioRepository.save(oficio);
-        return exito;
+        return new ResultadoEnvio(enviado, oficio.getFolioOficio(), dependencia.getNombre(), correo);
+    }
+
+    public record ResultadoEnvio(boolean enviado, String folio, String dependencia, String correo) {}
+
+    private boolean enviarOficioConReferencia(Oficio oficio, String correo) {
+        String referencia = oficio.getTokenRespuestaCorreo();
+        if (referencia == null || !correo.equalsIgnoreCase(oficio.getEmailDestino())) {
+            referencia = java.util.UUID.randomUUID().toString();
+        }
+        if (!enviarCorreoOficio(correo, oficio.getFolioOficio(), oficio.getContenidoDoc(), referencia)) {
+            return false;
+        }
+        oficio.setTokenRespuestaCorreo(referencia);
+        return true;
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    public void sincronizarDictamenesGmail() {
+        if (!respuestasGmailService.estaConfigurado()) {
+            return;
+        }
+        List<Oficio> pendientes = oficioRepository.findByFechaEnvioIsNotNullAndTokenRespuestaCorreoIsNotNullAndNumeroRespuestaIsNull();
+        if (pendientes.isEmpty()) {
+            return;
+        }
+        Map<String, Oficio> porFolio = new HashMap<>();
+        List<OficioResumenDTO> resumenes = new ArrayList<>();
+        for (Oficio oficio : pendientes) {
+            porFolio.put(oficio.getFolioOficio(), oficio);
+            OficioResumenDTO resumen = new OficioResumenDTO();
+            resumen.setOficio(oficio);
+            resumenes.add(resumen);
+        }
+        try {
+            for (var respuesta : respuestasGmailService.consultarDictamenes(resumenes)) {
+                Oficio oficio = porFolio.get(respuesta.folio());
+                String sentido = respuesta.dictamenPara(oficio);
+                if (sentido == null || respuesta.fecha() == null
+                        || respuesta.fecha().isBefore(oficio.getFechaEnvio().truncatedTo(java.time.temporal.ChronoUnit.SECONDS))) {
+                    continue;
+                }
+                var numero = java.util.regex.Pattern.compile("(?im)^N[uú]mero de oficio de respuesta:[\\h]*([^\\r\\n]{1,100})$")
+                        .matcher(respuesta.texto());
+                String numeroRespuesta = numero.find() && !numero.group(1).isBlank()
+                        ? numero.group(1).strip() : "GMAIL-" + oficio.getId();
+                oficioRepository.registrarDictamenCorreo(oficio.getId(), oficio.getTokenRespuestaCorreo(),
+                        oficio.getEmailDestino(), sentido, numeroRespuesta, respuesta.texto(), respuesta.fecha());
+            }
+        } catch (jakarta.mail.MessagingException | java.io.IOException e) {
+            log.warn("No se pudo sincronizar el buzón de dictámenes de Gmail ({})", e.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -684,13 +735,6 @@ public class OficioService {
      */
     public List<Dependencia> listarDependencias() {
         return dependenciaRepository.findAll();
-    }
-
-    /**
-     * Retorna todos los oficios registrados.
-     */
-    public List<Oficio> listarOficios() {
-        return oficioRepository.findAll();
     }
 
     public List<Oficio> listarVinculados(String folioSolicitud) {

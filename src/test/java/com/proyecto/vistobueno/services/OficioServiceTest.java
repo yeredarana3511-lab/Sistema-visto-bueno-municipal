@@ -20,6 +20,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
@@ -161,10 +162,82 @@ class OficioServiceTest {
         String html = (String) cuerpo;
         assertTrue(html.contains("mailto:respuestas@example.test?subject=Dictamen%20APROBADO"));
         assertTrue(html.contains("mailto:respuestas@example.test?subject=Dictamen%20RECHAZADO"));
-        assertTrue(html.contains("%5B" + serie + "0002%5D&amp;body="));
+        assertNotNull(resultado.getTokenRespuestaCorreo());
+        assertTrue(html.contains("%5B" + serie + "0002%5D%20%5BRef%3A" + resultado.getTokenRespuestaCorreo() + "%5D&amp;body="));
         assertFalse(html.contains("localhost:8080/buzon/responder"));
         assertTrue(html.contains("cid:escudoTonala"));
         assertTrue(html.indexOf("cid:escudoTonala") < html.indexOf("cid:logoTonala"));
+    }
+
+    @Test
+    void registraDictamenesSoloConLaReferenciaYElRemitenteDelOficio() throws Exception {
+        var aprobado = oficioPendiente(1L, "INS-2026-0001");
+        var rechazado = oficioPendiente(2L, "INS-2026-0002");
+        var fecha = aprobado.getFechaEnvio().plusMinutes(2);
+        String remitente = aprobado.getEmailDestino();
+        when(oficioRepository.findByFechaEnvioIsNotNullAndTokenRespuestaCorreoIsNotNullAndNumeroRespuestaIsNull())
+                .thenReturn(List.of(aprobado, rechazado));
+        when(respuestasGmailService.estaConfigurado()).thenReturn(true);
+        when(respuestasGmailService.consultarDictamenes(anyList())).thenReturn(List.of(
+                respuesta(aprobado, "RECHAZADO", "otro@example.test", aprobado.getTokenRespuestaCorreo(), fecha, ""),
+                respuesta(aprobado, "RECHAZADO", remitente, java.util.UUID.randomUUID().toString(), fecha, ""),
+                respuesta(aprobado, "APROBADO", remitente, aprobado.getTokenRespuestaCorreo(), fecha,
+                        "Número de oficio de respuesta: DICT-15"),
+                respuesta(rechazado, "RECHAZADO", remitente, rechazado.getTokenRespuestaCorreo(), fecha, "")));
+
+        oficioService.sincronizarDictamenesGmail();
+
+        verify(oficioRepository).registrarDictamenCorreo(1L, aprobado.getTokenRespuestaCorreo(), remitente,
+                "APROBADO", "DICT-15", "Número de oficio de respuesta: DICT-15", fecha);
+        verify(oficioRepository).registrarDictamenCorreo(2L, rechazado.getTokenRespuestaCorreo(), remitente,
+                "RECHAZADO", "GMAIL-2", "", fecha);
+        verifyNoMoreInteractions(oficioRepository);
+    }
+
+    private Oficio oficioPendiente(Long id, String folio) {
+        var oficio = new Oficio();
+        oficio.setId(id);
+        oficio.setFolioOficio(folio);
+        oficio.setEmailDestino("inspeccion@example.test");
+        oficio.setTokenRespuestaCorreo(java.util.UUID.randomUUID().toString());
+        oficio.setFechaEnvio(LocalDateTime.of(2026, 11, 28, 9, 0));
+        return oficio;
+    }
+
+    private RespuestasGmailService.RespuestaCorreo respuesta(Oficio oficio, String sentido, String remitente,
+                                                            String token, LocalDateTime fecha, String texto) {
+        String asunto = "Dictamen " + sentido + " - Oficio [" + oficio.getFolioOficio() + "] [Ref:" + token + "]";
+        return new RespuestasGmailService.RespuestaCorreo(oficio.getFolioOficio(), remitente, asunto, fecha, texto);
+    }
+
+    @Test
+    void noEnviaUnOficioDeProteccionCivilDesdeInspeccion() {
+        var oficio = new Oficio();
+        oficio.setDependencia(new Dependencia("Protección Civil y Bomberos", "proteccion@example.test", "PC"));
+        when(oficioRepository.findById(2L)).thenReturn(Optional.of(oficio));
+
+        assertThrows(IllegalArgumentException.class, () -> oficioService.enviarCorreoOficioExistente(2L, "ins"));
+        verifyNoInteractions(mailSender);
+        verify(oficioRepository, never()).save(any());
+    }
+
+    @Test
+    void enviaAInspeccionAunqueElOficioTengaUnCorreoAnteriorDistinto() throws Exception {
+        var oficio = new Oficio();
+        oficio.setFolioOficio("INS-2026-0001");
+        oficio.setContenidoDoc("Oficio de prueba");
+        oficio.setDependencia(new Dependencia("Inspección y Reglamentos", "inspeccion@example.test", "INS"));
+        oficio.setEmailDestino("proteccion@example.test");
+        when(oficioRepository.findById(1L)).thenReturn(Optional.of(oficio));
+        var mensaje = new MimeMessage(Session.getInstance(new Properties()));
+        when(mailSender.createMimeMessage()).thenReturn(mensaje);
+
+        var resultado = oficioService.enviarCorreoOficioExistente(1L, "ins");
+
+        assertTrue(resultado.enviado());
+        assertEquals("inspeccion@example.test", resultado.correo());
+        assertEquals("inspeccion@example.test", mensaje.getAllRecipients()[0].toString());
+        verify(mailSender).send(mensaje);
     }
 
     @Test

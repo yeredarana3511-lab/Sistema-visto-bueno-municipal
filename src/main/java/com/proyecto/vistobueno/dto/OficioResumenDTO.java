@@ -1,6 +1,9 @@
 package com.proyecto.vistobueno.dto;
 
+import com.proyecto.vistobueno.entities.Dependencia;
 import com.proyecto.vistobueno.entities.Oficio;
+
+import java.util.Locale;
 
 public class OficioResumenDTO {
 
@@ -62,21 +65,30 @@ public class OficioResumenDTO {
     }
 
     public String getCodigoDependencia() {
-        if (oficio == null || oficio.getDependencia() == null) {
+        return codigoDependencia(oficio == null ? null : oficio.getDependencia());
+    }
+
+    public static String codigoDependencia(Dependencia dependencia) {
+        if (dependencia == null) {
             return "otro";
         }
-        String nombre = oficio.getDependencia().getNombre() != null ? oficio.getDependencia().getNombre().toLowerCase() : "";
-        String prefijo = oficio.getDependencia().getPrefijoFolio() != null ? oficio.getDependencia().getPrefijoFolio().toLowerCase() : "";
-        if (nombre.contains("ecol") || prefijo.equals("eco")) {
+        String nombre = dependencia.getNombre() == null ? "" : dependencia.getNombre().toLowerCase(Locale.ROOT);
+        String prefijo = dependencia.getPrefijoFolio() == null ? "" : dependencia.getPrefijoFolio().trim().toLowerCase(Locale.ROOT);
+        if (nombre.contains("ecol")) {
             return "eco";
         }
-        if (nombre.contains("regla") || nombre.contains("inspec") || prefijo.equals("ins") || prefijo.equals("ir")) {
+        if (nombre.contains("regla") || nombre.contains("inspec")) {
             return "ins";
         }
-        if (nombre.contains("protec") || nombre.contains("bomb") || prefijo.equals("pc") || prefijo.equals("pcb")) {
+        if (nombre.contains("protec") || nombre.contains("bomb")) {
             return "pc";
         }
-        return "otro";
+        return switch (prefijo) {
+            case "eco" -> "eco";
+            case "ins", "ir" -> "ins";
+            case "pc", "pcb" -> "pc";
+            default -> "otro";
+        };
     }
 
     public boolean tieneRespuesta() {

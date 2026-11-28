@@ -113,7 +113,8 @@
                 <div th:each="codigo : ${codigosDependencia}" class="col-lg-4"
                      th:with="disponibles=${oficiosPorDependencia.get(codigo)}, nombre=${codigo == 'eco' ? 'Ecología' : (codigo == 'ins' ? 'Inspección y Reglamentos' : 'Protección Civil y Bomberos')}">
                     <form th:action="@{/oficios/enviar-correo}" method="post"
-                          onsubmit="return confirm('¿Enviar el oficio seleccionado por Gmail?');">
+                          onsubmit="return confirmarEnvioOficio(this);">
+                        <input type="hidden" name="dependenciaEnvio" th:value="${codigo}">
                         <input type="hidden" name="dependencia" th:value="${depFiltro}">
                         <input type="hidden" name="semaforo" th:value="${semaforoFiltro}">
                         <label class="form-label fw-semibold" th:for="|oficio-${codigo}|" th:text="${nombre}"></label>
@@ -121,6 +122,7 @@
                                 th:disabled="${#lists.isEmpty(disponibles)}">
                             <option value="" th:text="${#lists.isEmpty(disponibles) ? 'No hay oficios generados' : 'Selecciona un oficio'}"></option>
                             <option th:each="dto : ${disponibles}" th:value="${dto.oficio.id}"
+                                    th:attr="data-correo=${dto.oficio.dependencia.correoContacto}"
                                     th:text="|${dto.oficio.folioOficio} · ${dto.folioSolicitud}|"></option>
                         </select>
                         <button type="submit" class="btn btn-outline-danger btn-sm"
@@ -186,7 +188,7 @@
             <details th:each="correo : ${respuestasGmail}" class="border-top py-2">
                 <summary>
                     <strong th:text="${correo.folio()}"></strong>
-                    <span th:text="${correo.asunto()}"></span>
+                    <span th:text="${correo.asuntoVisible()}"></span>
                 </summary>
                 <p class="small text-muted mb-1">
                     <span th:text="${correo.remitente()}"></span>
@@ -292,12 +294,14 @@
                                     </div>
 
                                     <form sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')"
-                                          th:if="${dto.oficio.dependencia != null or !#strings.isEmpty(dto.oficio.emailDestino)}"
+                                          th:if="${dto.oficio.dependencia != null}"
                                           th:action="@{/oficios/enviar-correo}" method="post" class="mt-1"
-                                          onsubmit="return confirm('¿Enviar este oficio por Gmail a la dependencia?');">
+                                          onsubmit="return confirmarEnvioOficio(this);"
+                                          th:attr="data-oficio=${dto.oficio.folioOficio},data-correo=${dto.oficio.dependencia.correoContacto},data-destino=${dto.oficio.dependencia.nombre}">
+                                        <input type="hidden" name="dependenciaEnvio" th:value="${dto.codigoDependencia}">
                                         <input type="hidden" name="oficioId" th:value="${dto.oficio.id}">
                                         <input type="hidden" name="dependencia" th:value="${depFiltro}">
-                        <input type="hidden" name="semaforo" th:value="${semaforoFiltro}">
+                                        <input type="hidden" name="semaforo" th:value="${semaforoFiltro}">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">
                                             <i class="bi bi-envelope me-1"></i>Enviar por Gmail
                                         </button>
@@ -400,7 +404,21 @@ function imprimirOficio(elementId) {
     </style>
 </head><body>');
     ventanaImpresion.document.write(elemento.innerHTML);
-    ventanaImpresion.document.write('</body></html>');
+    ventanaImpresion.document.write('    <script>
+        function confirmarEnvioOficio(formulario) {
+            const selector = formulario.querySelector('select[name="oficioId"]');
+            const opcion = selector?.selectedOptions[0];
+            const oficio = opcion?.textContent.trim() || formulario.dataset.oficio;
+            const destino = selector?.labels[0]?.textContent.trim() || formulario.dataset.destino;
+            const correo = opcion?.dataset.correo || formulario.dataset.correo;
+            if (!correo) {
+                alert('La dependencia no tiene un correo oficial configurado.');
+                return false;
+            }
+            return confirm(`¿Enviar ${oficio} a ${destino} (${correo}) por Gmail?`);
+        }
+    </script>
+</body></html>');
     ventanaImpresion.document.close();
     ventanaImpresion.focus();
     setTimeout(() => {
@@ -409,5 +427,19 @@ function imprimirOficio(elementId) {
     }, 400);
 }
 </script>
+    <script>
+        function confirmarEnvioOficio(formulario) {
+            const selector = formulario.querySelector('select[name="oficioId"]');
+            const opcion = selector?.selectedOptions[0];
+            const oficio = opcion?.textContent.trim() || formulario.dataset.oficio;
+            const destino = selector?.labels[0]?.textContent.trim() || formulario.dataset.destino;
+            const correo = opcion?.dataset.correo || formulario.dataset.correo;
+            if (!correo) {
+                alert('La dependencia no tiene un correo oficial configurado.');
+                return false;
+            }
+            return confirm(`¿Enviar ${oficio} a ${destino} (${correo}) por Gmail?`);
+        }
+    </script>
 </body>
 </html>

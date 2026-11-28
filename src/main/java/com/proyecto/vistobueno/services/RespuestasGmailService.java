@@ -11,7 +11,9 @@ import jakarta.mail.Part;
 import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.search.AndTerm;
 import jakarta.mail.search.FromStringTerm;
+import jakarta.mail.search.SubjectTerm;
 import jakarta.mail.search.OrTerm;
 import jakarta.mail.search.SearchTerm;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +38,8 @@ public class RespuestasGmailService {
 
     private static final Pattern FOLIO_EN_ASUNTO = Pattern.compile(
             "\\[([^\\[\\]]+)\\]|(?<![\\p{L}\\d-])([\\p{L}\\d]+-\\d{4}-\\d+)(?![\\p{L}\\d-])");
+    private static final Pattern DICTAMEN_POR_CORREO = Pattern.compile(
+            "(?i)^Dictamen (APROBADO|RECHAZADO) - Oficio \\[([^\\[\\]]+)] \\[Ref:([a-f0-9-]{36})]$");
     private static final ZoneId ZONA_TONALA = ZoneId.of("America/Mexico_City");
     private static final int LIMITE_MENSAJES = 30;
     private static final int LIMITE_TEXTO = 4000;
@@ -44,9 +48,13 @@ public class RespuestasGmailService {
     private final String clave;
 
     public RespuestasGmailService(@Value("${oficios.gmail.respuestas.cuenta:}") String cuenta,
-                                 @Value("${oficios.gmail.respuestas.clave:}") String clave) {
-        this.cuenta = cuenta.trim();
-        this.clave = clave.replace(" ", "").trim();
+                                 @Value("${oficios.gmail.respuestas.clave:}") String clave,
+                                 @Value("${spring.mail.username:}") String cuentaEnvio,
+                                 @Value("${spring.mail.password:}") String claveEnvio) {
+        boolean usarCuentaDeEnvio = cuenta.isBlank() && clave.isBlank()
+                && cuentaEnvio.trim().toLowerCase(Locale.ROOT).endsWith("@gmail.com");
+        this.cuenta = (usarCuentaDeEnvio ? cuentaEnvio : cuenta).trim();
+        this.clave = (usarCuentaDeEnvio ? claveEnvio : clave).replace(" ", "").trim();
     }
 
     public boolean estaConfigurado() {
@@ -58,6 +66,16 @@ public class RespuestasGmailService {
     }
 
     public List<RespuestaCorreo> consultar(List<OficioResumenDTO> oficios) throws MessagingException, IOException {
+        return consultar(oficios, false);
+    }
+
+    List<RespuestaCorreo> consultarDictamenes(List<OficioResumenDTO> oficios) throws MessagingException, IOException {
+        return consultar(oficios, true);
+    }
+
+    private List<RespuestaCorreo> consultar(List<OficioResumenDTO> oficios, boolean soloDictamenes)
+            throws MessagingException, IOException {
+        Map<String, Oficio> porFolio = new HashMap<>();
         Map<String, Map<String, String>> foliosPorRemitente = new HashMap<>();
         for (OficioResumenDTO resumen : oficios) {
             Oficio oficio = resumen.getOficio();
@@ -65,6 +83,7 @@ public class RespuestasGmailService {
             if (folio == null || oficio.getDependencia() == null) {
                 continue;
             }
+            porFolio.put(folio, oficio);
             String contacto = oficio.getDependencia().getCorreoContacto();
             for (String remitente : new String[]{contacto, oficio.getEmailDestino()}) {
                 if (remitente != null && !remitente.isBlank()) {
@@ -91,7 +110,11 @@ public class RespuestasGmailService {
             Folder entrada = store.getFolder("INBOX");
             entrada.open(Folder.READ_ONLY);
             try {
-                Message[] mensajes = entrada.search(new OrTerm(remitentes));
+                SearchTerm consulta = new OrTerm(remitentes);
+                if (soloDictamenes) {
+                    consulta = new AndTerm(consulta, new SubjectTerm("Dictamen "));
+                }
+                Message[] mensajes = entrada.search(consulta);
                 Arrays.sort(mensajes, Comparator.comparingInt(Message::getMessageNumber).reversed());
                 FetchProfile encabezados = new FetchProfile();
                 encabezados.add(FetchProfile.Item.ENVELOPE);
@@ -101,7 +124,8 @@ public class RespuestasGmailService {
                     entrada.fetch(lote, encabezados);
                     for (Message mensaje : lote) {
                         RespuestaCorreo respuesta = leerRespuesta(mensaje, foliosPorRemitente);
-                        if (respuesta != null) {
+                        if (respuesta != null && (!soloDictamenes
+                                || respuesta.dictamenPara(porFolio.get(respuesta.folio())) != null)) {
                             respuestas.add(respuesta);
                             if (respuestas.size() == LIMITE_MENSAJES) {
                                 break;
@@ -167,5 +191,21 @@ public class RespuestasGmailService {
         return texto.trim().toLowerCase(Locale.ROOT);
     }
 
-    public record RespuestaCorreo(String folio, String remitente, String asunto, LocalDateTime fecha, String texto) {}
+    public record RespuestaCorreo(String folio, String remitente, String asunto, LocalDateTime fecha, String texto) {
+        public String asuntoVisible() {
+            Matcher datos = DICTAMEN_POR_CORREO.matcher(asunto);
+            return datos.matches() ? "Dictamen " + datos.group(1) + " - Oficio [" + datos.group(2) + "]" : asunto;
+        }
+
+        String dictamenPara(Oficio oficio) {
+            Matcher datos = DICTAMEN_POR_CORREO.matcher(asunto);
+            if (!datos.matches() || oficio == null || oficio.getTokenRespuestaCorreo() == null || oficio.getEmailDestino() == null
+                    || !normalizar(remitente).equals(normalizar(oficio.getEmailDestino()))
+                    || !folio.equals(oficio.getFolioOficio()) || !folio.equals(datos.group(2))
+                    || !oficio.getTokenRespuestaCorreo().equals(datos.group(3))) {
+                return null;
+            }
+            return datos.group(1).toUpperCase(Locale.ROOT);
+        }
+    }
 }

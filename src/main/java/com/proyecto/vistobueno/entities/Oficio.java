@@ -1,5 +1,6 @@
 package com.proyecto.vistobueno.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,6 +37,9 @@ public class Oficio {
 
     @Column(name = "email_destino", length = 150)
     private String emailDestino;
+
+    @Column(name = "token_respuesta_correo", length = 36)
+    private String tokenRespuestaCorreo;
 
     @Column(name = "fecha_envio")
     private LocalDateTime fechaEnvio;
@@ -136,6 +140,11 @@ public class Oficio {
     public void setEmailDestino(String emailDestino) {
         this.emailDestino = emailDestino;
     }
+
+    @JsonIgnore
+    public String getTokenRespuestaCorreo() { return tokenRespuestaCorreo; }
+
+    public void setTokenRespuestaCorreo(String tokenRespuestaCorreo) { this.tokenRespuestaCorreo = tokenRespuestaCorreo; }
 
     public LocalDateTime getFechaEnvio() {
         return fechaEnvio;

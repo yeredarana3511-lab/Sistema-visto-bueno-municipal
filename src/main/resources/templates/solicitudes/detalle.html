@@ -95,6 +95,25 @@
                 </div>
             </div>
 
+            <section class="card card-tonala shadow-sm mb-4" th:if="${!#lists.isEmpty(oficiosVinculados)}">
+                <h2 class="card-header card-header-tonala h6 mb-0">Dictámenes de las dependencias</h2>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th scope="col">Dependencia</th><th scope="col">Oficio</th><th scope="col">Respuesta</th></tr></thead>
+                        <tbody>
+                            <tr th:each="oficio : ${oficiosVinculados}">
+                                <td th:text="${oficio.dependencia?.nombre ?: 'Sin dependencia'}"></td>
+                                <td th:text="${oficio.folioOficio}"></td>
+                                <td>
+                                    <span class="badge" th:classappend="${oficio.sentidoRespuesta == 'APROBADO' ? 'bg-success' : (oficio.sentidoRespuesta == 'RECHAZADO' ? 'bg-danger' : 'bg-secondary')}"
+                                          th:text="${oficio.sentidoRespuesta ?: 'Pendiente'}"></span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
             <!-- Panel de Dictamen (Supervisor Únicamente) -->
             <div sec:authorize="hasAnyRole('SUPERVISOR', 'DIRECTOR')" class="card card-tonala shadow-sm">
                 <div class="card-header card-header-dark">

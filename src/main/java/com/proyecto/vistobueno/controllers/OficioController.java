@@ -284,6 +284,7 @@ public class OficioController {
     @PostMapping("/oficios/enviar-correo")
     public String enviarCorreo(
             @RequestParam("oficioId") Long oficioId,
+            @RequestParam(value = "dependenciaEnvio", required = false) String dependenciaEnvio,
             @RequestParam(value = "dependencia", defaultValue = "todos") String dependencia,
             @RequestParam(value = "semaforo", required = false) String semaforo,
             jakarta.servlet.http.HttpServletRequest request,
@@ -299,14 +300,13 @@ public class OficioController {
             redirectAttributes.addAttribute("semaforo", semaforo);
         }
 
+        redirectAttributes.addAttribute("envio", java.util.UUID.randomUUID());
         try {
-            boolean enviado = oficioService.enviarCorreoOficioExistente(oficioId, null);
-
-            Oficio of = oficioService.listarOficios().stream()
-                    .filter(o -> o.getId().equals(oficioId)).findFirst().orElse(null);
-            String folio = of != null ? of.getFolioOficio() : ("ID #" + oficioId);
-            String depNombre = (of != null && of.getDependencia() != null) ? of.getDependencia().getNombre() : "Dependencia";
-            String correoReal = of != null ? of.getEmailDestino() : "";
+            var resultado = oficioService.enviarCorreoOficioExistente(oficioId, dependenciaEnvio);
+            boolean enviado = resultado.enviado();
+            String folio = resultado.folio();
+            String depNombre = resultado.dependencia();
+            String correoReal = resultado.correo();
 
             com.proyecto.vistobueno.entities.Usuario usuario = (auth != null)
                     ? usuarioRepository.findByNumeroEmpleado(auth.getName()).orElse(null)
@@ -326,6 +326,8 @@ public class OficioController {
                 redirectAttributes.addFlashAttribute("mensajeError",
                         "No se pudo enviar el oficio " + folio + " a " + correoReal + " por Gmail.");
             }
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("mensajeError", e.getMessage());
         } catch (Exception e) {
             log.error("Error al enviar correo: {}", e.getMessage());
             redirectAttributes.addFlashAttribute("mensajeError", "Error al procesar envío de correo: " + e.getMessage());

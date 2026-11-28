@@ -37,10 +37,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/buzon/responder/**"))
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/images/**", "/uploads/**", "/webjars/**", "/favicon.ico", "/error", "/solicitudes/imprimir/**", "/buzon/responder/**").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/images/**", "/uploads/**", "/webjars/**", "/favicon.ico", "/error", "/solicitudes/imprimir/**").permitAll()
+                        .requestMatchers("/buzon/responder", "/buzon/responder/**").hasAnyRole("SUPERVISOR", "DIRECTOR")
                         .requestMatchers("/login", "/login?error", "/login?logout").permitAll()
                         .requestMatchers("/", "/inicio").authenticated()
                         .requestMatchers("/dias-inhabiles", "/dias-inhabiles/**").hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISOR", "DIRECTOR")

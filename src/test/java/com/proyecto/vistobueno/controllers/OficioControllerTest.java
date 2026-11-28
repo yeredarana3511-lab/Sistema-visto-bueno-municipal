@@ -31,6 +31,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -131,15 +133,15 @@ class OficioControllerTest {
     @Test
     void envioIndividualUsaElContactoDeLaDependenciaDelOficio() throws Exception {
         var auth = autenticar("ROLE_SECRETARIA");
-        var oficio = oficio(1L, "Ecología", "ECO").getOficio();
-        oficio.setEmailDestino("dependencia@example.test");
-        when(oficioService.enviarCorreoOficioExistente(1L, null)).thenReturn(true);
-        when(oficioService.listarOficios()).thenReturn(List.of(oficio));
+        when(oficioService.enviarCorreoOficioExistente(1L, "ins"))
+                .thenReturn(new OficioService.ResultadoEnvio(true, "INS-2026-0001",
+                        "Inspección y Reglamentos", "inspeccion@example.test"));
 
         mvc.perform(post("/oficios/enviar-correo").param("oficioId", "1")
-                        .param("dependencia", "eco").principal(auth))
-                .andExpect(redirectedUrl("/oficios?dependencia=eco"));
-        verify(oficioService).enviarCorreoOficioExistente(1L, null);
+                        .param("dependenciaEnvio", "ins").param("dependencia", "todos").principal(auth))
+                .andExpect(redirectedUrlPattern("/oficios?dependencia=todos&envio=*"))
+                .andExpect(flash().attribute("mensajeExito", containsString("INS-2026-0001 enviado exitosamente por Gmail a Inspección y Reglamentos")));
+        verify(oficioService).enviarCorreoOficioExistente(1L, "ins");
     }
 
     private UsernamePasswordAuthenticationToken autenticar(String rol) {

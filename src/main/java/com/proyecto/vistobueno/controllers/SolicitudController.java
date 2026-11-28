@@ -146,6 +146,7 @@ public class SolicitudController {
         Solicitud solicitud = solicitudService.buscarPorFolio(folio)
                 .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada: " + folio));
         model.addAttribute("solicitud", solicitud);
+        model.addAttribute("oficiosVinculados", solicitudService.listarOficiosVinculados(solicitud.getFolioSolicitud()));
         return "solicitudes/detalle";
     }
 
