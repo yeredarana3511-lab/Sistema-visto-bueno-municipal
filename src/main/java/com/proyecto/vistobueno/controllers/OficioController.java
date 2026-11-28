@@ -65,6 +65,7 @@ public class OficioController {
      */
     @GetMapping("/oficios")
     public String verOficios(@RequestParam(value = "dependencia", required = false, defaultValue = "todos") String depFiltro,
+                            @RequestParam(value = "semaforo", defaultValue = "todos") String semaforo,
                             Model model, org.springframework.security.core.Authentication auth) {
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
             return "redirect:/inicio?denegado=true";
@@ -77,22 +78,29 @@ public class OficioController {
         String filtroSolicitado = depFiltro.toLowerCase(Locale.ROOT);
         String filtro = CODIGOS_DEPENDENCIA.contains(filtroSolicitado) ? filtroSolicitado : "todos";
 
-        long countEco = resumenes.stream().filter(o -> "eco".equalsIgnoreCase(o.getCodigoDependencia())).count();
-        long countIns = resumenes.stream().filter(o -> "ins".equalsIgnoreCase(o.getCodigoDependencia())).count();
-        long countPC = resumenes.stream().filter(o -> "pc".equalsIgnoreCase(o.getCodigoDependencia())).count();
+        String colorSolicitado = semaforo.toLowerCase(Locale.ROOT);
+        String color = List.of("verde", "amarillo", "rojo", "morado").contains(colorSolicitado)
+                ? colorSolicitado : "todos";
+        List<OficioResumenDTO> porColor = "todos".equals(color) ? resumenes
+                : resumenes.stream().filter(o -> color.equalsIgnoreCase(o.getColorSemaforo())).toList();
+
+        long countEco = porColor.stream().filter(o -> "eco".equalsIgnoreCase(o.getCodigoDependencia())).count();
+        long countIns = porColor.stream().filter(o -> "ins".equalsIgnoreCase(o.getCodigoDependencia())).count();
+        long countPC = porColor.stream().filter(o -> "pc".equalsIgnoreCase(o.getCodigoDependencia())).count();
 
         model.addAttribute("countEco", countEco);
         model.addAttribute("countIns", countIns);
         model.addAttribute("countPC", countPC);
-        model.addAttribute("totalOficios", resumenes.size());
+        model.addAttribute("totalOficios", porColor.size());
+        model.addAttribute("semaforoFiltro", color);
         model.addAttribute("depFiltro", filtro);
         model.addAttribute("codigosDependencia", CODIGOS_DEPENDENCIA);
 
-        List<OficioResumenDTO> oficiosAMostrar = "todos".equals(filtro) ? resumenes
-                : resumenes.stream().filter(o -> filtro.equals(o.getCodigoDependencia())).toList();
+        List<OficioResumenDTO> oficiosAMostrar = "todos".equals(filtro) ? porColor
+                : porColor.stream().filter(o -> filtro.equals(o.getCodigoDependencia())).toList();
 
         model.addAttribute("oficios", oficiosAMostrar);
-        model.addAttribute("oficiosPorDependencia", resumenes.stream()
+        model.addAttribute("oficiosPorDependencia", porColor.stream()
                 .collect(Collectors.groupingBy(OficioResumenDTO::getCodigoDependencia)));
 
         if (!"todos".equals(filtro) && auth != null && auth.getAuthorities().stream().anyMatch(a ->
@@ -277,6 +285,7 @@ public class OficioController {
     public String enviarCorreo(
             @RequestParam("oficioId") Long oficioId,
             @RequestParam(value = "dependencia", defaultValue = "todos") String dependencia,
+            @RequestParam(value = "semaforo", required = false) String semaforo,
             jakarta.servlet.http.HttpServletRequest request,
             org.springframework.security.core.Authentication auth,
             RedirectAttributes redirectAttributes) {
@@ -286,6 +295,9 @@ public class OficioController {
             return "redirect:/inicio?denegado=true";
         }
         redirectAttributes.addAttribute("dependencia", dependencia);
+        if (semaforo != null && !"todos".equals(semaforo)) {
+            redirectAttributes.addAttribute("semaforo", semaforo);
+        }
 
         try {
             boolean enviado = oficioService.enviarCorreoOficioExistente(oficioId, null);

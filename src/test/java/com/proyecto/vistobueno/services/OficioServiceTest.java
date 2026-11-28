@@ -109,13 +109,17 @@ class OficioServiceTest {
 
     @Test
     @DisplayName("Debe generar y guardar un nuevo Oficio vinculado a una SolicitudOficio")
-    void testGenerarYGuardarOficio() {
+    void testGenerarYGuardarOficio() throws Exception {
         when(dependenciaRepository.findById(1L)).thenReturn(Optional.of(dependenciaEcologia));
         when(dependenciaRepository.save(any(Dependencia.class))).thenReturn(dependenciaEcologia);
+        dependenciaEcologia.setSecuenciaActual(0);
+        String serie = "ECO-" + LocalDate.now().getYear() + "-";
+        when(oficioRepository.existsByFolioOficio(serie + "0001")).thenReturn(true);
 
         Session session = Session.getInstance(new Properties());
         MimeMessage mimeMessage = new MimeMessage(session);
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
+        when(respuestasGmailService.correoParaRespuestas()).thenReturn("respuestas@example.test");
 
         when(oficioRepository.save(any(Oficio.class))).thenAnswer(invocation -> {
             Oficio of = invocation.getArgument(0);
@@ -130,12 +134,14 @@ class OficioServiceTest {
                 1L,
                 "Solicitud de dictamen ambiental",
                 "contacto@ciudadano.mx",
-                LocalDate.of(2026, 11, 1)
+                LocalDate.of(2026, 11, 1),
+                42L
         );
 
         assertNotNull(resultado);
         assertEquals(100L, resultado.getId());
-        assertTrue(resultado.getFolioOficio().startsWith("ECO-"));
+        assertEquals(42L, resultado.getUsuarioCreadorId());
+        assertEquals(serie + "0002", resultado.getFolioOficio());
         assertEquals("Solicitud de dictamen ambiental", resultado.getContenidoDoc());
         assertFalse(resultado.getEstadoCierre());
 
@@ -148,6 +154,17 @@ class OficioServiceTest {
 
         // Verificar intento de envío de correo oficial MimeMessage
         verify(mailSender, times(1)).send(any(MimeMessage.class));
+        Object cuerpo = mimeMessage.getContent();
+        while (cuerpo instanceof jakarta.mail.Multipart multipart) {
+            cuerpo = multipart.getBodyPart(0).getContent();
+        }
+        String html = (String) cuerpo;
+        assertTrue(html.contains("mailto:respuestas@example.test?subject=Dictamen%20APROBADO"));
+        assertTrue(html.contains("mailto:respuestas@example.test?subject=Dictamen%20RECHAZADO"));
+        assertTrue(html.contains("%5B" + serie + "0002%5D&amp;body="));
+        assertFalse(html.contains("localhost:8080/buzon/responder"));
+        assertTrue(html.contains("cid:escudoTonala"));
+        assertTrue(html.indexOf("cid:escudoTonala") < html.indexOf("cid:logoTonala"));
     }
 
     @Test

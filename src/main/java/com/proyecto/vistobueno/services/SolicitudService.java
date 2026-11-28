@@ -3,6 +3,7 @@ package com.proyecto.vistobueno.services;
 import com.proyecto.vistobueno.dto.OcrResultDTO;
 import com.proyecto.vistobueno.entities.Dependencia;
 import com.proyecto.vistobueno.entities.Establecimiento;
+import com.proyecto.vistobueno.entities.Oficio;
 import com.proyecto.vistobueno.entities.Solicitud;
 import com.proyecto.vistobueno.entities.Usuario;
 import com.proyecto.vistobueno.repositories.DependenciaRepository;
@@ -52,6 +53,10 @@ public class SolicitudService {
         return solicitudRepository.findAllByOrderByFechaRegistroDesc();
     }
 
+    public List<Oficio> listarOficiosVinculados(String folio) {
+        return oficioService.listarVinculados(folio);
+    }
+
     public Optional<Solicitud> buscarPorFolio(String folio) {
         return solicitudRepository.findById(folio);
     }
@@ -61,6 +66,22 @@ public class SolicitudService {
      */
     @Transactional
     public Solicitud confirmarYGuardarSolicitud(OcrResultDTO dto, Long usuarioId, String ipOrigen) {
+        if (dto.getFolioSolicitud() == null || dto.getFolioSolicitud().isBlank()
+                || dto.getFolioContribuyente() == null || dto.getFolioContribuyente().isBlank()) {
+            throw new IllegalArgumentException("Confirma el folio de solicitud y el número de contribuyente antes de guardar.");
+        }
+        if (dto.getFolioSolicitud().trim().length() > 50 || dto.getFolioContribuyente().trim().length() > 50) {
+            throw new IllegalArgumentException("El folio y el número de contribuyente admiten hasta 50 caracteres cada uno.");
+        }
+        if (dto.getRazonSocial() == null || dto.getRazonSocial().isBlank() || dto.getRazonSocial().trim().length() > 200
+                || dto.getGiro() == null || dto.getGiro().isBlank() || dto.getGiro().trim().length() > 150
+                || dto.getDireccion() == null || dto.getDireccion().isBlank()) {
+            throw new IllegalArgumentException("Revisa la razón social, el giro y el domicilio. La razón social admite 200 caracteres y el giro, 150.");
+        }
+        if (solicitudRepository.existsById(dto.getFolioSolicitud().trim())) {
+            throw new IllegalArgumentException("Ya existe una solicitud con ese folio.");
+        }
+
         // 1. Guardar o actualizar Establecimiento
         Establecimiento est = establecimientoRepository.findByFolioContribuyente(dto.getFolioContribuyente().trim())
                 .orElseGet(() -> new Establecimiento(
@@ -87,40 +108,37 @@ public class SolicitudService {
         solicitud.setUsuarioCapturaId(usuarioId);
         solicitud.setFechaRegistro(LocalDateTime.now());
 
-        solicitud = solicitudRepository.save(solicitud);
-        log.info("Solicitud {} guardada y validada humanamente con éxito.", solicitud.getFolioSolicitud());
+        solicitud = solicitudRepository.saveAndFlush(solicitud);
 
         // 3. Generar oficios automáticos para las dependencias seleccionadas si están activas
+        if (dto.isRequiereEcologia() || dto.isRequiereReglamentos() || dto.isRequiereProteccionCivil()) {
+            oficioService.inicializarDependencias();
+        }
         List<Dependencia> deps = dependenciaRepository.findAll();
         for (Dependencia dep : deps) {
             boolean requerida = false;
-            String depName = dep.getNombre().toUpperCase();
-            if (depName.contains("ECOLOG") && dto.isRequiereEcologia()) requerida = true;
-            if (depName.contains("REGLA") && dto.isRequiereReglamentos()) requerida = true;
-            if (depName.contains("PROTECCI") && dto.isRequiereProteccionCivil()) requerida = true;
+            String depName = dep.getNombre().toUpperCase(java.util.Locale.ROOT);
+            String prefijo = dep.getPrefijoFolio();
+            if (dto.isRequiereEcologia() && (depName.contains("ECOLOG") || "ECO".equalsIgnoreCase(prefijo))) requerida = true;
+            if (dto.isRequiereReglamentos() && (depName.contains("REGLA") || "INS".equalsIgnoreCase(prefijo) || "IR".equalsIgnoreCase(prefijo))) requerida = true;
+            if (dto.isRequiereProteccionCivil() && (depName.contains("PROTECCI") || "PC".equalsIgnoreCase(prefijo) || "PCB".equalsIgnoreCase(prefijo))) requerida = true;
 
             if (requerida) {
+                String contenido = (dep.getPlantillaHtml() != null && !dep.getPlantillaHtml().isBlank())
+                        ? dep.getPlantillaHtml()
+                        : "Oficio oficial de solicitud de Visto Bueno Municipal para el establecimiento: " + est.getRazonSocial();
+
+                contenido = contenido.replace("{{RAZON_SOCIAL}}", est.getRazonSocial())
+                                     .replace("{{GIRO}}", est.getGiro())
+                                     .replace("{{DOMICILIO}}", est.getDireccion())
+                                     .replace("{{FOLIO_SOLICITUD}}", solicitud.getFolioSolicitud())
+                                     .replace("{{FECHA}}", LocalDate.now().toString());
+
                 try {
-                    String contenido = (dep.getPlantillaHtml() != null && !dep.getPlantillaHtml().isBlank())
-                            ? dep.getPlantillaHtml()
-                            : "Oficio oficial de solicitud de Visto Bueno Municipal para el establecimiento: " + est.getRazonSocial();
-
-                    // Reemplazo de etiquetas dinámicas
-                    contenido = contenido.replace("{{RAZON_SOCIAL}}", est.getRazonSocial())
-                                         .replace("{{GIRO}}", est.getGiro())
-                                         .replace("{{DOMICILIO}}", est.getDireccion())
-                                         .replace("{{FOLIO_SOLICITUD}}", solicitud.getFolioSolicitud())
-                                         .replace("{{FECHA}}", LocalDate.now().toString());
-
                     oficioService.generarYGuardarOficio(
-                            solicitud.getFolioSolicitud(),
-                            dep.getId(),
-                            contenido,
-                            null,
-                            LocalDate.now()
-                    );
-                } catch (Exception e) {
-                    log.error("No se pudo autogenerar oficio para {}: {}", dep.getNombre(), e.getMessage());
+                            solicitud.getFolioSolicitud(), dep.getId(), contenido, null, LocalDate.now(), usuarioId);
+                } catch (RuntimeException e) {
+                    throw new IllegalStateException("No se pudo generar el oficio de " + dep.getNombre() + ".", e);
                 }
             }
         }

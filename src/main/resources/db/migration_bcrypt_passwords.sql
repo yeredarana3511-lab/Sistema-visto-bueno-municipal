@@ -19,14 +19,14 @@ ON DUPLICATE KEY UPDATE
     `nombre` = 'Super Administrador',
     `permisos_json` = '["USUARIOS:GESTIONAR","ROLES:GESTIONAR","SISTEMA:MANTENIMIENTO","SEGUIMIENTO:CONSULTAR"]';
 
--- B) SECRETARIA (Secretari@ / OCR): Ella hace todos los procesos operativos
+-- B) SECRETARIA (Asistente administrativo / OCR): Opera la captura y el envío
 --    * Subir solicitud, procesar con OCR, revisar/corregir datos y enviar solicitud.
 INSERT INTO `roles` (`id`, `clave`, `nombre`, `permisos_json`) 
-VALUES (2, 'SECRETARIA', 'Secretari@', 
+VALUES (2, 'SECRETARIA', 'Asistente administrativo',
 '["SOLICITUDES:CONSULTAR","SOLICITUDES:CREAR","SOLICITUDES:EDITAR","SOLICITUDES:CONFIRMAR_OCR","SOLICITUDES:ENVIAR","SEGUIMIENTO:CONSULTAR"]')
 ON DUPLICATE KEY UPDATE 
     `clave` = 'SECRETARIA',
-    `nombre` = 'Secretari@',
+    `nombre` = 'Asistente administrativo',
     `permisos_json` = '["SOLICITUDES:CONSULTAR","SOLICITUDES:CREAR","SOLICITUDES:EDITAR","SOLICITUDES:CONFIRMAR_OCR","SOLICITUDES:ENVIAR","SEGUIMIENTO:CONSULTAR"]';
 
 -- C) SUPERVISOR: Reducido a dar el Visto Bueno (Aprobar o Rechazar)
@@ -40,7 +40,7 @@ ON DUPLICATE KEY UPDATE
     `permisos_json` = '["SOLICITUDES:CONSULTAR","VISTO_BUENO:APROBAR_RECHAZAR","OFICIOS:CONSULTAR","OFICIOS:GENERAR","SEGUIMIENTO:CONSULTAR"]';
 
 -- Actualizar por si existían roles con los nombres anteriores:
-UPDATE `roles` SET `clave` = 'SECRETARIA', `nombre` = 'Secretari@' WHERE `clave` IN ('CAJERO', 'CAJ');
+UPDATE `roles` SET `clave` = 'SECRETARIA', `nombre` = 'Asistente administrativo' WHERE `clave` IN ('CAJERO', 'CAJ');
 UPDATE `roles` SET `clave` = 'SUPERVISOR', `nombre` = 'Supervisor' WHERE `clave` IN ('DIRECTOR', 'DIR');
 
 
@@ -57,11 +57,11 @@ ON DUPLICATE KEY UPDATE
     `rol_id` = 1,
     `activo` = 1;
 
--- B) Usuario Secretari@: SEC01 (Contraseña: secretaria123)
+-- B) Usuario Asistente administrativo: SEC01 (Contraseña: secretaria123)
 INSERT INTO `usuarios` (`numero_empleado`, `nombre`, `apellidos`, `correo`, `password_hash`, `rol_id`, `activo`)
-VALUES ('SEC01', 'Secretaría', 'de Recepción', 'secretaria@municipio.gob.mx', '$2a$10$LWPQFd4TgC0grkM00ixWduxomrm0Ym1tnUB5fGZC1iyx9iVmgzFxu', 2, 1)
+VALUES ('SEC01', 'Asistente administrativo', 'de Recepción', 'secretaria@municipio.gob.mx', '$2a$10$LWPQFd4TgC0grkM00ixWduxomrm0Ym1tnUB5fGZC1iyx9iVmgzFxu', 2, 1)
 ON DUPLICATE KEY UPDATE
-    `nombre` = 'Secretaría',
+    `nombre` = 'Asistente administrativo',
     `apellidos` = 'de Recepción',
     `correo` = 'secretaria@municipio.gob.mx',
     `password_hash` = '$2a$10$LWPQFd4TgC0grkM00ixWduxomrm0Ym1tnUB5fGZC1iyx9iVmgzFxu',

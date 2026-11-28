@@ -9,11 +9,13 @@ import com.proyecto.vistobueno.services.SolicitudService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -78,7 +80,7 @@ public class SolicitudController {
         // Exclusivo de Secretaría / Operador
         if (auth == null || auth.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_SECRETARIA") || a.getAuthority().equals("ROLE_CAJERO"))) {
             redirectAttributes.addFlashAttribute("mensajeError",
-                    "Acceso Denegado: Solo el personal de Secretaría / Ventanilla puede subir y procesar solicitudes con OCR.");
+                    "Acceso Denegado: Solo el perfil Asistente administrativo puede subir y procesar solicitudes con OCR.");
             return "redirect:/solicitudes";
         }
         cargarUsuarioActual(model, auth);
@@ -104,14 +106,15 @@ public class SolicitudController {
      * Guarda la solicitud tras la confirmación o corrección humana
      */
     @PostMapping("/confirmar")
-    public String confirmarSolicitud(@ModelAttribute OcrResultDTO ocrDto,
+    public String confirmarSolicitud(@ModelAttribute("ocr") OcrResultDTO ocrDto,
+                                    Model model,
                                     HttpServletRequest request,
                                     Authentication auth,
                                     RedirectAttributes redirectAttributes) {
         // Exclusivo de Secretaría / Operador
         if (auth == null || auth.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_SECRETARIA") || a.getAuthority().equals("ROLE_CAJERO"))) {
             redirectAttributes.addFlashAttribute("mensajeError",
-                    "Acceso Denegado: La captura y validación de solicitudes es exclusiva del personal de Secretaría / Ventanilla.");
+                    "Acceso Denegado: La captura y validación de solicitudes es exclusiva del perfil Asistente administrativo.");
             return "redirect:/solicitudes";
         }
         try {
@@ -124,8 +127,13 @@ public class SolicitudController {
             return "redirect:/solicitudes";
         } catch (Exception e) {
             log.error("Error al confirmar solicitud: {}", e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("mensajeError", "Error al guardar la solicitud: " + e.getMessage());
-            return "redirect:/solicitudes/nueva";
+            String mensaje = e instanceof IllegalArgumentException || e instanceof IllegalStateException
+                    ? e.getMessage()
+                    : "No se pudo guardar la solicitud. Revisa los datos y vuelve a intentar.";
+            model.addAttribute("mensajeError", mensaje);
+            model.addAttribute("mostrarValidacion", true);
+            cargarUsuarioActual(model, auth);
+            return "solicitudes/nueva";
         }
     }
 
@@ -147,12 +155,14 @@ public class SolicitudController {
     @GetMapping("/imprimir/{folio}")
     public String imprimirFolio(@PathVariable("folio") String folio, Model model) {
         Solicitud solicitud = solicitudService.buscarPorFolio(folio)
-                .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada: " + folio));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
         model.addAttribute("solicitud", solicitud);
+        model.addAttribute("oficiosVinculados", solicitudService.listarOficiosVinculados(solicitud.getFolioSolicitud()));
         if (configService != null) {
             model.addAttribute("nombreDirector", configService.getNombreDirector());
             model.addAttribute("cargoDirector", configService.getCargoDirector());
             model.addAttribute("firmaActiva", configService.isFirmaActiva());
+            model.addAttribute("rutaFirma", configService.getRutaFirma());
         }
         return "solicitudes/imprimir";
     }

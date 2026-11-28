@@ -206,25 +206,27 @@
                                 <label for="folioSolicitud" class="form-label fw-semibold text-secondary small">Folio de Solicitud:</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-hash"></i></span>
-                                    <input type="text" id="folioSolicitud" th:field="*{folioSolicitud}" class="form-control fw-bold" style="color: #822828;" required>
+                                    <input type="text" id="folioSolicitud" maxlength="50" th:field="*{folioSolicitud}" class="form-control fw-bold" style="color: #822828;" required>
+                                    <div th:if="${#strings.isEmpty(ocr.folioSolicitud)}" class="form-text text-warning-emphasis">Escribe el folio que figura en el documento.</div>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <label for="folioContribuyente" class="form-label fw-semibold text-secondary small">No. Contribuyente / Licencia:</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-person-badge"></i></span>
-                                    <input type="text" id="folioContribuyente" th:field="*{folioContribuyente}" class="form-control fw-bold" required>
+                                    <input type="text" id="folioContribuyente" maxlength="50" th:field="*{folioContribuyente}" class="form-control fw-bold" required>
+                                    <div th:if="${#strings.isEmpty(ocr.folioContribuyente)}" class="form-text text-warning-emphasis">Escribe el número de contribuyente que figura en el documento.</div>
                                 </div>
                             </div>
 
                             <div class="col-12">
                                 <label for="razonSocial" class="form-label fw-semibold text-secondary small">Razón Social o Nombre Comercial:</label>
-                                <input type="text" id="razonSocial" th:field="*{razonSocial}" class="form-control" required>
+                                <input type="text" id="razonSocial" maxlength="200" th:field="*{razonSocial}" class="form-control" required>
                             </div>
 
                             <div class="col-12">
                                 <label for="giro" class="form-label fw-semibold text-secondary small">Giro Comercial Solicitado:</label>
-                                <input type="text" id="giro" th:field="*{giro}" class="form-control" required>
+                                <input type="text" id="giro" maxlength="150" th:field="*{giro}" class="form-control" required>
                             </div>
 
                             <div class="col-12">

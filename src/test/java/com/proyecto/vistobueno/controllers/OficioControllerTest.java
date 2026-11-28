@@ -84,6 +84,24 @@ class OficioControllerTest {
     }
 
     @Test
+    void combinaColorDelSemaforoConDependencia() throws Exception {
+        var auth = autenticar("ROLE_SUPERVISOR");
+        var rojoEco = oficio(1L, "Ecología", "ECO");
+        rojoEco.setColorSemaforo("ROJO");
+        var verdeEco = oficio(2L, "Ecología", "ECO");
+        verdeEco.getOficio().setFolioOficio("ECO-2026-0002");
+        var rojoIns = oficio(3L, "Inspección y Reglamentos", "IR");
+        rojoIns.setColorSemaforo("ROJO");
+        when(oficioService.obtenerResumenOficios()).thenReturn(List.of(rojoEco, verdeEco, rojoIns));
+
+        mvc.perform(get("/oficios").param("dependencia", "eco").param("semaforo", "rojo").principal(auth))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("ECO-2026-0001")))
+                .andExpect(content().string(not(containsString("ECO-2026-0002"))))
+                .andExpect(content().string(not(containsString("IR-2026-0001"))));
+    }
+
+    @Test
     void secretariaVeLosTresEnviosIndividuales() throws Exception {
         var auth = autenticar("ROLE_SECRETARIA");
         when(oficioService.obtenerResumenOficios()).thenReturn(List.of(
@@ -91,6 +109,9 @@ class OficioControllerTest {
 
         mvc.perform(get("/oficios").principal(auth))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Enviar por Gmail")))
+                .andExpect(content().string(containsString("ECO-2026-0001 · SOL-0001")))
+                .andExpect(content().string(containsString("IR-2026-0001 · SOL-0001")))
                 .andExpect(content().string(containsString("Enviar a Ecología")))
                 .andExpect(content().string(containsString("Enviar a Inspección y Reglamentos")))
                 .andExpect(content().string(containsString("Enviar a Protección Civil y Bomberos")))

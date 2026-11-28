@@ -40,6 +40,25 @@ public class DataInitializer implements CommandLineRunner {
         asegurarDirectoriosLocales();
         inicializarRolesPorDefecto();
         inicializarUsuariosPorDefecto();
+        actualizarNombreAsistente();
+    }
+
+    private void actualizarNombreAsistente() {
+        String nombre = "Asistente administrativo";
+        List<Rol> roles = rolRepository.findAll();
+        if (roles.stream().noneMatch(rol -> nombre.equalsIgnoreCase(rol.getNombre()))) {
+            roles.stream().filter(rol -> "SECRETARIA".equalsIgnoreCase(rol.getClave()))
+                    .findFirst().ifPresent(rol -> {
+                        rol.setNombre(nombre);
+                        rolRepository.save(rol);
+                    });
+        }
+        usuarioRepository.findByNumeroEmpleado("SEC01")
+                .filter(usuario -> "Secretaría".equals(usuario.getNombre()) && "de Recepción".equals(usuario.getApellidos()))
+                .ifPresent(usuario -> {
+                    usuario.setNombre(nombre);
+                    usuarioRepository.save(usuario);
+                });
     }
 
     private void asegurarDirectoriosLocales() {
@@ -67,7 +86,7 @@ public class DataInitializer implements CommandLineRunner {
 
             Rol secRol = new Rol();
             secRol.setClave("SECRETARIA");
-            secRol.setNombre("Secretari@");
+            secRol.setNombre("Asistente administrativo");
             secRol.setPermisos(Arrays.asList("SOLICITUDES:CONSULTAR", "SOLICITUDES:CREAR", "SOLICITUDES:EDITAR", "SOLICITUDES:CONFIRMAR_OCR", "SOLICITUDES:ENVIAR", "SEGUIMIENTO:CONSULTAR"));
 
             Rol supRol = new Rol();
@@ -100,7 +119,7 @@ public class DataInitializer implements CommandLineRunner {
 
                 UsuarioSistema sec = new UsuarioSistema();
                 sec.setNumeroEmpleado("SEC01");
-                sec.setNombre("Secretaría");
+                sec.setNombre("Asistente administrativo");
                 sec.setApellidos("de Recepción");
                 sec.setCorreo("secretaria@municipio.gob.mx");
                 sec.setPassword(passwordEncoder.encode("secretaria123"));

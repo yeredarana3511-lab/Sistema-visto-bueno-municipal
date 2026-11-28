@@ -83,7 +83,7 @@
                         <i class="bi bi-tools me-1" style="color: #c59b27;"></i> Super Administrador (Mantenimiento Técnico, Cuentas y Plantillas)
                     </span>
                     <span sec:authorize="hasRole('SECRETARIA')" class="badge py-2 px-3" style="background-color: #212529; border: 1px solid #c59b27; color: #ffffff;">
-                        <i class="bi bi-file-earmark-person me-1" style="color: #c59b27;"></i> Operador / Secretari@ (Carga de Solicitud, OCR, Corrección y Envío)
+                        <i class="bi bi-file-earmark-person me-1" style="color: #c59b27;"></i> Asistente administrativo (Carga de Solicitud, OCR, Corrección y Envío)
                     </span>
                     <span sec:authorize="hasRole('SUPERVISOR')" class="badge bg-success text-white py-2 px-3">
                         <i class="bi bi-patch-check-fill me-1"></i> Director / Supervisor (Evaluación y Dictamen: Aprobar o Rechazar)
@@ -148,7 +148,7 @@
         <!-- ================================================================= -->
 
         <!-- 1. CAPTURA Y OCR (Exclusivo Secretaría) -->
-        <div sec:authorize="!hasAnyRole('ADMIN', 'SUPER_ADMIN')" class="col-md-6 col-lg-4">
+        <div sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center">
                     <div class="icon-circle-tonala">
@@ -162,7 +162,7 @@
                 <div class="card-module-body">
                     <div>
                         <span sec:authorize="hasRole('SECRETARIA')" class="badge bg-success mb-2">
-                            <i class="bi bi-check-circle me-1"></i> Módulo Autorizado (Secretari@)
+                            <i class="bi bi-check-circle me-1"></i> Módulo autorizado (Asistente administrativo)
                         </span>
                         <p class="text-secondary small mb-3">
                             Cargar imagen de solicitud, extraer datos con el motor OCR y revisar/corregir manualmente antes de confirmar en base de datos.
@@ -232,10 +232,10 @@
                             Monitoreo de oficios enviados a <strong>Ecología</strong>, <strong>Reglamentos</strong> y <strong>Protección Civil</strong> con cálculo de días hábiles:
                         </p>
                         <div class="d-flex justify-content-between mb-3 small text-center flex-wrap gap-1">
-                            <span class="badge bg-success" title="Días 1 a 20">Verde (1-20d)</span>
-                            <span class="badge bg-warning text-dark" title="Días 21 a 29">Amarillo (21-29d)</span>
-                            <span class="badge bg-danger" title="Días 30 a 37">Rojo (30-37d)</span>
-                            <span class="badge" style="background-color: #6b21a8; color: white;" title="Día 38 en adelante">Morado (38+d)</span>
+                            <a th:href="@{/oficios(semaforo='verde')}" class="badge bg-success" title="Días 1 a 20">Verde (1-20d)</a>
+                            <a th:href="@{/oficios(semaforo='amarillo')}" class="badge bg-warning text-dark" title="Días 21 a 29">Amarillo (21-29d)</a>
+                            <a th:href="@{/oficios(semaforo='rojo')}" class="badge bg-danger" title="Días 30 a 37">Rojo (30-37d)</a>
+                            <a th:href="@{/oficios(semaforo='morado')}" class="badge" style="background-color: #6b21a8; color: white;" title="Día 38 en adelante">Morado (38+d)</a>
                         </div>
                     </div>
                     <a th:href="@{/oficios}" class="btn btn-tonala-secondary w-100">
@@ -392,7 +392,7 @@
         </div>
 
         <!-- D. DÍAS INHÁBILES MUNICIPALES -->
-        <div class="col-md-6 col-lg-4">
+        <div sec:authorize="hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERVISOR', 'DIRECTOR')" class="col-md-6 col-lg-4">
             <div class="card card-module">
                 <div class="card-module-header d-flex align-items-center" style="background-color: #212529;">
                     <div class="icon-circle-tonala" style="background-color: #212529;">

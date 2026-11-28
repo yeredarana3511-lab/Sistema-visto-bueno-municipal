@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -62,6 +63,35 @@ public class OficioService {
 
     @Value("${spring.mail.username:padronlicenciastonala@gmail.com}")
     private String correoRemitente = "padronlicenciastonala@gmail.com";
+
+    private static String encabezadoLogosCorreo() {
+        return """
+                <table role="presentation" width="100%" style="background:#fff;border-bottom:2px solid #c59b27;">
+                  <tr>
+                    <td align="left" style="padding:10px 16px;">
+                      <img src="cid:escudoTonala" alt="Escudo de Tonalá" height="44" style="height:44px;width:auto;display:block;">
+                    </td>
+                    <td align="right" style="padding:10px 16px;">
+                      <img src="cid:logoTonala" alt="Gobierno de Tonalá" height="44" style="height:44px;width:auto;display:block;">
+                    </td>
+                  </tr>
+                </table>
+                """;
+    }
+
+    private static String enlaceRespuestaPorCorreo(String correo, String folio, String sentido) {
+        if (correo == null) {
+            return "";
+        }
+        String asunto = "Dictamen " + sentido + " - Oficio [" + folio + "]";
+        String cuerpo = "Sentido del dictamen: " + sentido + "\r\nNúmero de oficio de respuesta: \r\nObservaciones: ";
+        return org.springframework.web.util.HtmlUtils.htmlEscape("mailto:" + correo + "?subject="
+                + codificarComponenteCorreo(asunto) + "&body=" + codificarComponenteCorreo(cuerpo));
+    }
+
+    private static String codificarComponenteCorreo(String texto) {
+        return java.net.URLEncoder.encode(texto, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+    }
 
     // --- MÉTODOS DE LÓGICA DE NEGOCIO ---
 
@@ -161,12 +191,16 @@ public class OficioService {
             String dirNombre = (configService != null) ? configService.getNombreDirector() : "Lic. Roberto Carlos Morales Gómez";
             String dirCargo = (configService != null) ? configService.getCargoDirector() : "Director de Padrón, Licencias y Visto Bueno Municipal";
 
-            String urlAprobar = "http://localhost:8080/buzon/responder?folio=" + folioOficio + "&sentido=APROBADO";
-            String urlDenegar = "http://localhost:8080/buzon/responder?folio=" + folioOficio + "&sentido=RECHAZADO";
+            String correoRespuesta = respuestasGmailService.correoParaRespuestas();
+            String urlAprobar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "APROBADO");
+            String urlDenegar = enlaceRespuestaPorCorreo(correoRespuesta, folioOficio, "RECHAZADO");
 
-            String seccionDictamen = "<div style=\"background-color: #f8fafc; border: 2px solid #822828; border-radius: 8px; padding: 22px 18px; margin: 24px 0; text-align: center;\">"
+            String seccionDictamen = correoRespuesta == null
+                    ? "<p>Para emitir su dictamen, responda a este correo conservando el folio en el asunto. "
+                        + "Indique APROBADO o RECHAZADO y adjunte su oficio de respuesta si corresponde.</p>"
+                    : "<div style=\"background-color: #f8fafc; border: 2px solid #822828; border-radius: 8px; padding: 22px 18px; margin: 24px 0; text-align: center;\">"
                     + "<h3 style=\"color: #822828; margin: 0 0 6px 0; font-size: 16px; font-weight: bold; letter-spacing: 0.5px;\">🏛️ EMISIÓN DE DICTAMEN OFICIAL DE LA DEPENDENCIA</h3>"
-                    + "<p style=\"font-size: 13px; color: #495057; margin: 0 0 16px 0;\">Seleccione una de las siguientes casillas para registrar formalmente su resolución técnica. Su dictamen se reflejará directamente en la bandeja de entrada de Padrón y Licencias:</p>"
+                    + "<p style=\"font-size: 13px; color: #495057; margin: 0 0 16px 0;\">Elija el sentido del dictamen para preparar un correo de respuesta. Revise los datos y envíelo a Padrón y Licencias:</p>"
                     + "<table style=\"width: 100%; border-collapse: separate; border-spacing: 14px 0; margin: 0 auto;\">"
                     + "<tr>"
                     + "<td style=\"width: 50%; vertical-align: top; text-align: center;\">"
@@ -174,7 +208,7 @@ public class OficioService {
                     + "<div style=\"font-size: 28px; line-height: 1; margin-bottom: 6px; color: #198754;\">☑</div>"
                     + "<div style=\"font-size: 15px; font-weight: bold; color: #198754; text-transform: uppercase;\">[ APROBADO ]</div>"
                     + "<div style=\"font-size: 12px; font-weight: 600; color: #198754; margin-top: 3px;\">DICTAMEN FAVORABLE</div>"
-                    + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Haga clic aquí para autorizar el trámite</div>"
+                    + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Redactar respuesta favorable</div>"
                     + "</a>"
                     + "</td>"
                     + "<td style=\"width: 50%; vertical-align: top; text-align: center;\">"
@@ -182,18 +216,16 @@ public class OficioService {
                     + "<div style=\"font-size: 28px; line-height: 1; margin-bottom: 6px; color: #dc3545;\">☒</div>"
                     + "<div style=\"font-size: 15px; font-weight: bold; color: #dc3545; text-transform: uppercase;\">[ DENEGADO ]</div>"
                     + "<div style=\"font-size: 12px; font-weight: 600; color: #dc3545; margin-top: 3px;\">DICTAMEN NO FAVORABLE</div>"
-                    + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Haga clic aquí para rechazar u observar</div>"
+                    + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 5px; font-weight: normal;\">Redactar respuesta no favorable</div>"
                     + "</a>"
                     + "</td>"
                     + "</tr>"
                     + "</table>"
-                    + "<div style=\"margin-top: 14px; font-size: 11px; color: #6c757d;\">Al hacer clic en cualquiera de las casillas accederá al formulario de confirmación para asentar opcionalmente el oficio de respuesta y observaciones institucionales.</div>"
+                    + "<div style=\"margin-top: 14px; font-size: 11px; color: #6c757d;\">Si su navegador no abre el borrador, use Responder en Gmail y conserve el folio en el asunto. Indique APROBADO o RECHAZADO e incluya el oficio de respuesta y sus observaciones.</div>"
                     + "</div>";
 
             String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 680px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
-                    + "<div style=\"background-color: #ffffff; text-align: center; padding: 14px 20px; border-bottom: 2px solid #c59b27;\">"
-                    + "<img src=\"cid:logoTonala\" alt=\"Gobierno de Tonalá - Ciudad de la Transformación\" style=\"max-height: 60px; width: auto;\" />"
-                    + "</div>"
+                    + encabezadoLogosCorreo()
                     + "<div style=\"background-color: #822828; color: #ffffff; padding: 16px 24px; text-align: center;\">"
                     + "<h2 style=\"margin: 0; font-size: 20px; letter-spacing: 1px;\">GOBIERNO DE TONALÁ, JALISCO</h2>"
                     + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #f8fafc;\">COORDINACIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</p>"
@@ -231,13 +263,14 @@ public class OficioService {
             Map<String, org.springframework.core.io.Resource> inlineMap = new HashMap<>();
             org.springframework.core.io.ClassPathResource logoRes = new org.springframework.core.io.ClassPathResource("static/images/logo-tonala.png");
             if (logoRes.exists()) inlineMap.put("logoTonala", logoRes);
+            var escudoRes = new org.springframework.core.io.ClassPathResource("static/images/escudo-tonala.png");
+            if (escudoRes.exists()) inlineMap.put("escudoTonala", escudoRes);
             org.springframework.core.io.ClassPathResource firmaRes = new org.springframework.core.io.ClassPathResource("static/images/firma_director.png");
             if (firmaRes.exists() && (configService == null || configService.isFirmaActiva())) {
                 inlineMap.put("firmaDirector", firmaRes);
             }
 
             // 1. Intentar envío con el servicio Multi-Cuenta (utiliza las credenciales de aplicación de Google)
-            String correoRespuesta = respuestasGmailService.correoParaRespuestas();
             if (emailMultiAccountService != null) {
                 boolean enviado = emailMultiAccountService.enviarCorreoHtml(destinatario, asunto, htmlBody, inlineMap, correoRespuesta);
                 if (enviado) {
@@ -259,6 +292,7 @@ public class OficioService {
                     String remitenteFinal = (correoRemitente != null && !correoRemitente.isBlank()) ? correoRemitente : "padronlicenciastonala@gmail.com";
                     helper.setFrom(remitenteFinal, "Gobierno de Tonalá - Visto Bueno");
                     helper.setText(htmlBody, true);
+                    if (inlineMap.containsKey("escudoTonala")) helper.addInline("escudoTonala", inlineMap.get("escudoTonala"));
                     if (inlineMap.containsKey("logoTonala")) helper.addInline("logoTonala", inlineMap.get("logoTonala"));
                     if (inlineMap.containsKey("firmaDirector")) helper.addInline("firmaDirector", inlineMap.get("firmaDirector"));
 
@@ -296,9 +330,7 @@ public class OficioService {
                 String dirCargo = (configService != null) ? configService.getCargoDirector() : "Director de Padrón, Licencias y Visto Bueno Municipal";
 
                 String htmlBody = "<div style=\"font-family: 'Segoe UI', Arial, sans-serif; max-width: 680px; margin: 0 auto; border: 2px solid #822828; border-radius: 6px; overflow: hidden; background: #ffffff;\">"
-                        + "<div style=\"background-color: #ffffff; text-align: center; padding: 14px 20px; border-bottom: 2px solid #c59b27;\">"
-                        + "<img src=\"cid:logoTonala\" alt=\"Gobierno de Tonalá - Ciudad de la Transformación\" style=\"max-height: 60px; width: auto;\" />"
-                        + "</div>"
+                        + encabezadoLogosCorreo()
                         + "<div style=\"background-color: #822828; color: #ffffff; padding: 16px 24px; text-align: center;\">"
                         + "<h2 style=\"margin: 0; font-size: 20px; letter-spacing: 1px;\">GOBIERNO DE TONALÁ, JALISCO</h2>"
                         + "<p style=\"margin: 4px 0 0; font-size: 13px; color: #f8fafc;\">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO MUNICIPAL</p>"
@@ -348,6 +380,9 @@ public class OficioService {
                     }
                 }
 
+                var escudoRes = new org.springframework.core.io.ClassPathResource("static/images/escudo-tonala.png");
+                if (escudoRes.exists()) helper.addInline("escudoTonala", escudoRes, "image/png");
+
                 // Adjuntar imagen inline de la firma digital oficial
                 org.springframework.core.io.ClassPathResource firmaRes = new org.springframework.core.io.ClassPathResource("static/images/firma_director.png");
                 if (firmaRes.exists() && (configService == null || configService.isFirmaActiva())) {
@@ -361,6 +396,7 @@ public class OficioService {
                 // Preparar recursos de imágenes inline
                 Map<String, org.springframework.core.io.Resource> inlineMap = new HashMap<>();
                 if (logoRes.exists()) inlineMap.put("logoTonala", logoRes);
+                if (escudoRes.exists()) inlineMap.put("escudoTonala", escudoRes);
                 if (firmaRes.exists() && (configService == null || configService.isFirmaActiva())) {
                     inlineMap.put("firmaDirector", firmaRes);
                 }
@@ -406,19 +442,21 @@ public class OficioService {
     @Transactional
     public Oficio generarYGuardarOficio(String folioSolicitud, Long dependenciaId, String contenido,
                                        String emailDestino, LocalDate fechaInicioConteo) {
+        Long usuarioCreadorId = solicitudRepository == null ? null
+                : solicitudRepository.findByFolioSolicitud(folioSolicitud)
+                        .map(com.proyecto.vistobueno.entities.Solicitud::getUsuarioCapturaId).orElse(null);
+        return generarYGuardarOficio(folioSolicitud, dependenciaId, contenido, emailDestino, fechaInicioConteo, usuarioCreadorId);
+    }
+
+    @Transactional
+    public Oficio generarYGuardarOficio(String folioSolicitud, Long dependenciaId, String contenido,
+                                       String emailDestino, LocalDate fechaInicioConteo, Long usuarioCreadorId) {
         // 1. Buscar la dependencia a la que va dirigida
         Dependencia dependencia = dependenciaRepository.findById(dependenciaId)
                 .orElseThrow(() -> new RuntimeException("Dependencia no encontrada con ID: " + dependenciaId));
 
         // 2. Incrementar secuencia y generar folio
-        int siguienteSecuencia = (dependencia.getSecuenciaActual() != null ? dependencia.getSecuenciaActual() : 0) + 1;
-        dependencia.setSecuenciaActual(siguienteSecuencia);
-        dependenciaRepository.save(dependencia);
-
-        String prefijo = (dependencia.getPrefijoFolio() != null && !dependencia.getPrefijoFolio().isBlank())
-                ? dependencia.getPrefijoFolio()
-                : "OF";
-        String folioGenerado = prefijo + "-" + LocalDate.now().getYear() + "-" + String.format("%04d", siguienteSecuencia);
+        String folioGenerado = reservarFolioOficio(dependencia);
 
         // 3. Crear el objeto Oficio con los datos iniciales
         Oficio nuevoOficio = new Oficio();
@@ -430,12 +468,15 @@ public class OficioService {
         nuevoOficio.setEstadoCierre(false);
         nuevoOficio.setEmailDestino(emailDestino);
 
+        nuevoOficio.setUsuarioCreadorId(usuarioCreadorId);
+
         // Guardamos el oficio en la base de datos
         nuevoOficio = oficioRepository.save(nuevoOficio);
 
         // 4. Crear el vínculo en la tabla intermedia solicitud_oficio
         SolicitudOficio vinculo = new SolicitudOficio(folioSolicitud, nuevoOficio.getId());
         solicitudOficioRepository.save(vinculo);
+        solicitudOficioRepository.flush();
 
         log.info("Oficio {} guardado y vinculado con Solicitud {}", folioGenerado, folioSolicitud);
 
@@ -458,14 +499,7 @@ public class OficioService {
         Dependencia dependencia = dependenciaRepository.findById(dependenciaId)
                 .orElseThrow(() -> new RuntimeException("Dependencia no encontrada con ID: " + dependenciaId));
 
-        int siguienteSecuencia = (dependencia.getSecuenciaActual() != null ? dependencia.getSecuenciaActual() : 0) + 1;
-        dependencia.setSecuenciaActual(siguienteSecuencia);
-        dependenciaRepository.save(dependencia);
-
-        String prefijo = (dependencia.getPrefijoFolio() != null && !dependencia.getPrefijoFolio().isBlank())
-                ? dependencia.getPrefijoFolio()
-                : "OF";
-        String folioGenerado = prefijo + "-" + LocalDate.now().getYear() + "-" + String.format("%04d", siguienteSecuencia);
+        String folioGenerado = reservarFolioOficio(dependencia);
 
         Oficio nuevoOficio = new Oficio();
         nuevoOficio.setFolioOficio(folioGenerado);
@@ -574,6 +608,9 @@ public class OficioService {
         String correoFinal = (correoDestino != null && !correoDestino.trim().isEmpty())
                 ? correoDestino.trim()
                 : (oficio.getDependencia() != null ? oficio.getDependencia().getCorreoContacto() : null);
+        if (correoFinal == null || correoFinal.isBlank()) {
+            correoFinal = oficio.getEmailDestino();
+        }
 
         if (correoFinal == null || correoFinal.isBlank()) {
             throw new RuntimeException("No se encontró correo de contacto configurado para la dependencia " +
@@ -608,6 +645,23 @@ public class OficioService {
         return "Dependencias oficiales configuradas con parámetros oficiales.";
     }
 
+    private String reservarFolioOficio(Dependencia dependencia) {
+        String prefijo = dependencia.getPrefijoFolio();
+        if (prefijo == null || prefijo.isBlank()) {
+            prefijo = "OF";
+        }
+        String serie = prefijo + "-" + LocalDate.now().getYear() + "-";
+        int secuencia = dependencia.getSecuenciaActual() == null ? 0 : dependencia.getSecuenciaActual();
+        String folio;
+        do {
+            folio = serie + String.format(Locale.ROOT, "%04d", ++secuencia);
+        } while (oficioRepository.existsByFolioOficio(folio));
+
+        dependencia.setSecuenciaActual(secuencia);
+        dependenciaRepository.save(dependencia);
+        return folio;
+    }
+
     private void actualizarOSalvarDependencia(String nombre, String correoOficial, String prefijo) {
         List<Dependencia> todas = dependenciaRepository.findAll();
         Dependencia existente = todas.stream()
@@ -615,7 +669,7 @@ public class OficioService {
                 .findFirst().orElse(null);
 
         if (existente != null) {
-            if (!correoOficial.equalsIgnoreCase(existente.getCorreoContacto())) {
+            if (existente.getCorreoContacto() == null || existente.getCorreoContacto().isBlank()) {
                 existente.setCorreoContacto(correoOficial);
                 dependenciaRepository.save(existente);
             }
@@ -637,6 +691,10 @@ public class OficioService {
      */
     public List<Oficio> listarOficios() {
         return oficioRepository.findAll();
+    }
+
+    public List<Oficio> listarVinculados(String folioSolicitud) {
+        return oficioRepository.findVinculados(folioSolicitud);
     }
 
     /**

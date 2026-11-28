@@ -16,8 +16,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
-import java.util.*;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -63,10 +65,15 @@ public class OcrService {
         log.info("Archivo de solicitud guardado en: {}", destino.toAbsolutePath());
 
         // 2. Extraer texto real de la imagen usando el motor OCR Tesseract
-        String textoExtraido = extraerTextoDeImagen(destino.toFile(), originalFilename);
+        String textoExtraido = extraerTextoDeImagen(destino.toFile(), originalFilename, 3);
 
         // 3. Interpretar campos estructurados dinámicamente a partir del texto leído
-        OcrResultDTO dto = interpretarDatosMunicipales(textoExtraido, originalFilename);
+        OcrResultDTO dto = interpretarDatosMunicipales(textoExtraido);
+        if (dto.getFolioSolicitud().isEmpty() || dto.getFolioContribuyente().isEmpty()) {
+            // El modo disperso identifica por separado las celdas de la cabecera.
+            String textoDisperso = extraerTextoDeImagen(destino.toFile(), originalFilename, 11);
+            completarIdentificadores(dto, textoDisperso);
+        }
         dto.setNombreArchivo(originalFilename);
         dto.setRutaImagen("/uploads/solicitudes/" + uniqueFileName);
         dto.setTextoExtraido(textoExtraido);
@@ -77,7 +84,7 @@ public class OcrService {
     /**
      * Motor de extracción OCR real que analiza los píxeles de la imagen mediante Tesseract.
      */
-    private String extraerTextoDeImagen(File file, String originalName) {
+    private String extraerTextoDeImagen(File file, String originalName, int modoSegmentacion) {
         try {
             Tesseract tesseract = new Tesseract();
 
@@ -90,6 +97,7 @@ public class OcrService {
             tesseract.setDatapath(tessDataDir.getAbsolutePath());
             tesseract.setLanguage("spa");
             tesseract.setOcrEngineMode(1); // Modo LSTM neuronal
+            tesseract.setPageSegMode(modoSegmentacion);
 
             log.info("Iniciando escaneo OCR real con Tesseract sobre archivo: {} con datapath: {}",
                     file.getName(), tessDataDir.getAbsolutePath());
@@ -106,111 +114,127 @@ public class OcrService {
     /**
      * Parsea los datos reales extraídos del documento oficial sin información preestablecida fija.
      */
-    private OcrResultDTO interpretarDatosMunicipales(String texto, String originalName) {
+    private static final String ETIQUETA_FOLIO = "FOLIO(?:\\h+(?:DE\\h+)?SOLICITUD)?"
+            + "(?!\\h+(?:(?:DEL?|DE\\h+LA)\\h+)?(?:CONTRIBUYENTE|OFICIO|LICENCIA))"
+            + "(?:\\h+(?:NO\\.?|N[°º.]|N[ÚU]M(?:ERO)?\\.?))?";
+    private static final String ETIQUETA_CONTRIBUYENTE = "(?:(?:N[ÚU]M(?:ERO)?\\.?|NO\\.?|N[°º.]|FOLIO)\\h*(?:(?:DEL?|DE\\h+LA)\\h+)?(?:CONTRIBUYENTE|LICENCIA|CONTROL)|CONTROL|CONTRIBUYENTE|LICENCIA(?:\\h+(?:NO\\.?|N[°º.]))?)";
+    private static final String ETIQUETA_PROPIETARIO = "(?:NOMBRE\\h+(?:DEL|DE\\h+LA)\\h+(?:CONTRIBUYENTE|SOLICITANTE|PROPIETARIO)|PROPIETARIO|SOLICITANTE|NOMBRE(?!\\h+(?:COMERCIAL|DEL|DE)))";
+    private static final String ETIQUETA_NEGOCIO = "(?:RAZ[ÓO]N\\h*SOCIAL|NOMBRE\\h+(?:(?:DEL|DE)\\h+(?:NEGOCIO|COMERCIO|ESTABLECIMIENTO)|COMERCIAL)|(?:^\\h*)ESTABLECIMIENTO)";
+    private static final String ETIQUETA_GIRO = "GIRO(?:\\h+(?:PRINCIPAL|COMERCIAL))?(?!\\h+ANEXO)";
+    private static final String ETIQUETA_GIRO_ANEXO = "GIROS?\\h*ANEXOS?";
+    private static final String ETIQUETA_DOMICILIO = "(?:DOMICILIO(?:\\h+(?:DEL\\h+ESTABLECIMIENTO|COMERCIAL))?|DIRECCI[ÓO]N)";
+    private static final String ETIQUETA_COLONIA = "(?:COLONIA|COL\\.)";
+    private static final String ETIQUETA_CP = "(?:C\\.?\\h*P\\.?|C[ÓO]DIGO\\h+POSTAL)";
+    private static final String ETIQUETAS = String.join("|", ETIQUETA_FOLIO, ETIQUETA_CONTRIBUYENTE,
+            ETIQUETA_NEGOCIO, ETIQUETA_PROPIETARIO, ETIQUETA_GIRO_ANEXO, ETIQUETA_GIRO,
+            ETIQUETA_DOMICILIO, ETIQUETA_COLONIA, ETIQUETA_CP, "TIPO\\h*(?:DE\\h*)?TR[ÁA]MITE",
+            "FECHA(?:\\h+DE\\h+(?:SOLICITUD|EMISI[ÓO]N))?", "R\\.?F\\.?C\\.?", "CURP",
+            "TEL(?:[ÉE]FONO)?\\.?", "CEL\\.?", "CORREO(?:\\h+ELECTR[ÓO]NICO)?", "OBSERVACIONES", "HORARIO",
+            "SUPERFICIE", "MUNICIPIO", "ENTIDAD(?:\\h+FEDERATIVA)?", "FIRMA");
+    private static final String ETIQUETAS_SIN_SEPARADOR = String.join("|",
+            ETIQUETA_NEGOCIO, ETIQUETA_GIRO_ANEXO, "GIRO\\h+(?:PRINCIPAL|COMERCIAL)",
+            "DOMICILIO\\h+(?:DEL\\h+ESTABLECIMIENTO|COMERCIAL)", "TIPO\\h*(?:DE\\h*)?TR[ÁA]MITE",
+            "C[ÓO]DIGO\\h+POSTAL", "CORREO\\h+ELECTR[ÓO]NICO",
+            "R\\.?F\\.?C\\.?(?=\\h|$)", "CURP(?=\\h|$)",
+            "TEL(?:[ÉE]FONO)?\\.?(?=\\h|$)", "CEL\\.?(?=\\h|$)",
+            "SUPERFICIE(?=\\h|$)", "MANZANA(?=\\h|$)", "POBLACI[ÓO]N(?=\\h|$)");
+    private static final Pattern SIGUIENTE_CAMPO = Pattern.compile(
+            "(?iu)(?:^|[\\h|;,])(?:" + ETIQUETAS + ")(?:\\h*[:=]|\\h{2,}|\\h*$)|"
+                    + "(?:^|[\\h|;,])\\b(?:" + ETIQUETAS_SIN_SEPARADOR + ")(?=\\h|$)");
+    private static final Pattern LINEA_CON_ETIQUETA = Pattern.compile(
+            "(?iu)^\\h*(?:" + ETIQUETAS + ")(?:\\h*[:=]|\\h+|$)");
+    private static final Pattern IDENTIFICADOR = Pattern.compile("(?i)(?=[A-Z0-9/_-]*\\d)[A-Z0-9]+(?:[/_-][A-Z0-9]+)*");
+    private static final Pattern CODIGO_POSTAL = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\d])" + ETIQUETA_CP + "\\h*[:.]?\\h*(\\d{5})(?!\\d)");
+
+    OcrResultDTO interpretarDatosMunicipales(String texto) {
         OcrResultDTO dto = new OcrResultDTO();
-        String textoUpper = (texto != null) ? texto.toUpperCase() : "";
+        String documento = texto == null ? "" : texto;
 
-        // 1. Folio de Solicitud (Ej: R2735 o similar)
-        Pattern pFolio = Pattern.compile("FOLIO[:.\\s-_]*([A-Z0-9/_-]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mFolio = pFolio.matcher(texto);
-        if (mFolio.find()) {
-            String folioVal = mFolio.group(1).trim();
-            if (!folioVal.toUpperCase().startsWith("SOL-")) {
-                folioVal = "SOL-" + folioVal;
-            }
-            dto.setFolioSolicitud(folioVal);
-        } else {
-            long consecutivo = (System.currentTimeMillis() % 9000) + 1000;
-            dto.setFolioSolicitud("SOL-" + LocalDate.now().getYear() + "-" + consecutivo);
+        completarIdentificadores(dto, documento);
+        dto.setPropietario(leerCampo(documento, ETIQUETA_PROPIETARIO));
+        dto.setRazonSocial(leerCampo(documento, ETIQUETA_NEGOCIO));
+
+        String giro = leerCampo(documento, ETIQUETA_GIRO);
+        String anexo = leerCampo(documento, ETIQUETA_GIRO_ANEXO);
+        dto.setGiro(anexo.isEmpty() ? giro : giro.isEmpty() ? anexo : giro + " - " + anexo);
+
+        String domicilio = leerCampo(documento, ETIQUETA_DOMICILIO);
+        Matcher cpEnDomicilio = CODIGO_POSTAL.matcher(domicilio);
+        String cp = cpEnDomicilio.find() ? cpEnDomicilio.group(1) : "";
+        domicilio = cpEnDomicilio.replaceAll("").replaceAll("[\\h,;]+$", "");
+
+        String colonia = leerCampo(documento, ETIQUETA_COLONIA);
+        Matcher cpEnColonia = CODIGO_POSTAL.matcher(colonia);
+        if (cp.isEmpty() && cpEnColonia.find()) {
+            cp = cpEnColonia.group(1);
         }
-
-        // 2. Control / Folio Contribuyente (Ej: 17789)
-        Pattern pCont = Pattern.compile("CONTROL[:.\\s-_]*([A-Z0-9/_-]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mCont = pCont.matcher(texto);
-        if (mCont.find()) {
-            String contVal = mCont.group(1).trim();
-            if (!contVal.toUpperCase().startsWith("CONT-")) {
-                contVal = "CONT-" + contVal;
-            }
-            dto.setFolioContribuyente(contVal);
-        } else {
-            dto.setFolioContribuyente("");
+        colonia = cpEnColonia.replaceAll("").replaceAll("[\\h,;]+$", "");
+        if (!colonia.isEmpty() && !domicilio.toLowerCase(Locale.ROOT).contains(colonia.toLowerCase(Locale.ROOT))) {
+            domicilio += (domicilio.isEmpty() ? "" : ", ") + "COL. " + colonia;
         }
-
-        // 3. Propietario / Nombre del contribuyente
-        Pattern pNombre = Pattern.compile("(?:NOMBRE|CONTRIBUYENTE|SOLICITANTE)[:.\\s-_]+([^\n\r]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mNombre = pNombre.matcher(texto);
-        if (mNombre.find()) {
-            dto.setPropietario(limpiarTextoOcr(mNombre.group(1)));
-        } else {
-            dto.setPropietario("");
+        if (cp.isEmpty()) {
+            Matcher codigo = Pattern.compile("^\\d{5}(?!\\d)").matcher(leerCampo(documento, ETIQUETA_CP));
+            cp = codigo.find() ? codigo.group() : "";
         }
-
-        // 4. Razón Social / Nombre del negocio
-        Pattern pNegocio = Pattern.compile("(?:NOMBRE DEL NEGOCIO|RAZ[OÓ]N SOCIAL|ESTABLECIMIENTO)[:.\\s-_]+([^\n\r]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mNegocio = pNegocio.matcher(texto);
-        if (mNegocio.find()) {
-            dto.setRazonSocial(limpiarTextoOcr(mNegocio.group(1)));
-        } else {
-            dto.setRazonSocial(dto.getPropietario() != null && !dto.getPropietario().isBlank() ? dto.getPropietario() : "");
+        if (!cp.isEmpty() && !Pattern.compile("(?<!\\d)" + cp + "(?!\\d)").matcher(domicilio).find()) {
+            domicilio += (domicilio.isEmpty() ? "" : ", ") + "C.P. " + cp;
         }
+        dto.setDireccion(domicilio);
 
-        // 5. Giro Comercial (Principal + Anexo)
-        Pattern pGiro = Pattern.compile("(?:GIRO PRINCIPAL|GIRO)[:.\\s-_]+([^\n\r]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mGiro = pGiro.matcher(texto);
-        String giroPrincipal = mGiro.find() ? limpiarTextoOcr(mGiro.group(1)) : "";
-
-        Pattern pGiroAnexo = Pattern.compile("(?:GIROS? ANEXOS?)[:.\\s-_]+([^\n\r]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mGiroAnexo = pGiroAnexo.matcher(texto);
-        String giroAnexo = mGiroAnexo.find() ? " - " + limpiarTextoOcr(mGiroAnexo.group(1)) : "";
-
-        dto.setGiro((giroPrincipal + giroAnexo).trim());
-
-        // 6. Domicilio del Establecimiento
-        Pattern pDom = Pattern.compile("DOMICILIO[:.\\s-_]+([^\n\r]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mDom = pDom.matcher(texto);
-        String direccion = "";
-        while (mDom.find()) {
-            direccion = limpiarTextoOcr(mDom.group(1));
-        }
-
-        Pattern pCol = Pattern.compile("(?:COLONIA|COL\\.)[:.\\s-_]+([^\n\r,]+)", Pattern.CASE_INSENSITIVE);
-        Matcher mCol = pCol.matcher(texto);
-        if (mCol.find()) {
-            String col = limpiarTextoOcr(mCol.group(1));
-            if (!direccion.toLowerCase().contains(col.toLowerCase())) {
-                direccion += (direccion.isEmpty() ? "" : ", ") + "COL. " + col;
-            }
-        }
-
-        Pattern pCp = Pattern.compile("C\\.?P\\.?:?\\s*([0-9]{5})", Pattern.CASE_INSENSITIVE);
-        Matcher mCp = pCp.matcher(texto);
-        if (mCp.find()) {
-            direccion += " C.P. " + mCp.group(1).trim();
-        }
-
-        dto.setDireccion(direccion.trim());
-
-        // 7. Porcentaje de confiabilidad dinámico basado en la calidad del texto extraído
-        BigDecimal confiabilidad = calcularConfiabilidadDinamica(texto);
-        dto.setPorcentajeConfiabilidad(confiabilidad);
-
-        // 8. Requerimiento de dependencias evaluado dinámicamente según el giro detectado
-        String giroLower = (dto.getGiro() != null) ? dto.getGiro().toLowerCase() : "";
-        boolean reqEco = giroLower.contains("abarrote") || giroLower.contains("bebida") || giroLower.contains("comida")
-                || giroLower.contains("restauran") || giroLower.contains("taller") || giroLower.contains("quimic")
-                || giroLower.contains("lavad") || giroLower.contains("fabric") || giroLower.contains("industr");
-        boolean reqReg = true; // Todo giro comercial requiere inspección y reglamentos
-        boolean reqPC = giroLower.contains("gas") || giroLower.contains("flam") || giroLower.contains("bar")
-                || giroLower.contains("antr") || giroLower.contains("salon") || giroLower.contains("evento")
-                || giroLower.contains("restauran") || giroLower.contains("bebida") || giroLower.contains("taller")
-                || giroLower.contains("abarrote");
-
-        dto.setRequiereEcologia(reqEco);
-        dto.setRequiereReglamentos(reqReg);
-        dto.setRequiereProteccionCivil(reqPC);
-
+        dto.setPorcentajeConfiabilidad(calcularConfiabilidadDinamica(documento));
+        dto.setRequiereEcologia(true);
+        dto.setRequiereReglamentos(true);
+        dto.setRequiereProteccionCivil(true);
         return dto;
+    }
+
+    private void completarIdentificadores(OcrResultDTO dto, String documento) {
+        if (dto.getFolioSolicitud() == null || dto.getFolioSolicitud().isEmpty()) {
+            dto.setFolioSolicitud(leerIdentificador(documento, ETIQUETA_FOLIO, "SOL-"));
+        }
+        if (dto.getFolioContribuyente() == null || dto.getFolioContribuyente().isEmpty()) {
+            dto.setFolioContribuyente(leerIdentificador(documento, ETIQUETA_CONTRIBUYENTE, "CONT-"));
+        }
+    }
+
+    private String leerIdentificador(String documento, String etiqueta, String prefijo) {
+        String valor = leerCampo(documento, etiqueta);
+        Matcher identificador = IDENTIFICADOR.matcher(valor);
+        if (!identificador.lookingAt()) {
+            return "";
+        }
+        String codigo = identificador.group().toUpperCase(Locale.ROOT).replace('/', '-');
+        return codigo.startsWith(prefijo) ? codigo : prefijo + codigo;
+    }
+
+    private String leerCampo(String documento, String etiqueta) {
+        Pattern campo = Pattern.compile(
+                "(?ium)(?:^\\h*|[|;]\\h*|\\h{2,}|(?<=[\\h,])(?=(?:" + etiqueta + ")\\h*[:=]))(?:"
+                        + etiqueta + ")(?:\\h*[:=]\\h*|\\h+|\\h*$)(?=([^\\r\\n]*))");
+        Matcher coincidencias = campo.matcher(documento);
+        while (coincidencias.find()) {
+            String valor = coincidencias.group(1);
+            if (valor.isBlank()) {
+                // Algunos formatos imprimen el valor inmediatamente debajo de la etiqueta.
+                String resto = documento.substring(coincidencias.end(1));
+                if (resto.startsWith("\n") || resto.startsWith("\r")) {
+                    String siguienteLinea = resto.stripLeading().split("\\R", 2)[0];
+                    if (!LINEA_CON_ETIQUETA.matcher(siguienteLinea).find()) {
+                        valor = siguienteLinea;
+                    }
+                }
+            }
+            Matcher fin = SIGUIENTE_CAMPO.matcher(valor);
+            if (fin.find()) {
+                valor = valor.substring(0, fin.start());
+            }
+            valor = limpiarTextoOcr(valor).replaceAll("[|;,]+$", "").trim();
+            if (!valor.isEmpty()) {
+                return valor;
+            }
+        }
+        return "";
     }
 
     private String limpiarTextoOcr(String entrada) {

@@ -11,6 +11,7 @@ import com.proyecto.vistobueno.services.ConfiguracionInstitucionalService;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.poi.util.Units;
 import org.apache.poi.xwpf.usermodel.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -33,17 +36,20 @@ public class PlantillaController {
     private static final Logger log = LoggerFactory.getLogger(PlantillaController.class);
 
     private final DependenciaRepository dependenciaRepository;
+    private final com.proyecto.vistobueno.repositories.ContactoCorreoRepository contactoCorreoRepository;
     private final BitacoraAuditoriaService auditoriaService;
     private final UsuarioRepository usuarioRepository;
     private final UsuarioSistemaRepository usuarioSistemaRepository;
     private final ConfiguracionInstitucionalService configService;
 
     public PlantillaController(DependenciaRepository dependenciaRepository,
+                               com.proyecto.vistobueno.repositories.ContactoCorreoRepository contactoCorreoRepository,
                                BitacoraAuditoriaService auditoriaService,
                                UsuarioRepository usuarioRepository,
                                UsuarioSistemaRepository usuarioSistemaRepository,
                                ConfiguracionInstitucionalService configService) {
         this.dependenciaRepository = dependenciaRepository;
+        this.contactoCorreoRepository = contactoCorreoRepository;
         this.auditoriaService = auditoriaService;
         this.usuarioRepository = usuarioRepository;
         this.usuarioSistemaRepository = usuarioSistemaRepository;
@@ -71,6 +77,7 @@ public class PlantillaController {
         model.addAttribute("cargoDirector", configService.getCargoDirector());
         model.addAttribute("rutaFirma", configService.getRutaFirma());
         model.addAttribute("firmaActiva", configService.isFirmaActiva());
+        model.addAttribute("contactosAgenda", contactoCorreoRepository.findAllByOrderByAliasAsc());
         cargarUsuarioActual(model, auth);
         return "plantillas/lista";
     }
@@ -87,6 +94,7 @@ public class PlantillaController {
         model.addAttribute("cargoDirector", configService.getCargoDirector());
         model.addAttribute("rutaFirma", configService.getRutaFirma());
         model.addAttribute("firmaActiva", configService.isFirmaActiva());
+        model.addAttribute("contactosAgenda", contactoCorreoRepository.findAllByOrderByAliasAsc());
         cargarUsuarioActual(model, auth);
         return "plantillas/formulario";
     }
@@ -101,6 +109,12 @@ public class PlantillaController {
                 .orElseThrow(() -> new IllegalArgumentException("Dependencia no encontrada: " + id));
 
         XWPFDocument doc = new XWPFDocument();
+
+        XWPFTable logos = doc.createTable(1, 2);
+        logos.setWidth("100%");
+        logos.removeBorders();
+        agregarLogoWord(logos.getRow(0).getCell(0), "escudo-tonala.png", ParagraphAlignment.LEFT);
+        agregarLogoWord(logos.getRow(0).getCell(1), "logo-tonala.png", ParagraphAlignment.RIGHT);
 
         // Encabezado institucional Tonalá
         XWPFParagraph pHeader = doc.createParagraph();
@@ -317,6 +331,21 @@ public class PlantillaController {
             redirectAttributes.addFlashAttribute("mensajeError", "Error al guardar plantilla: " + e.getMessage());
         }
         return "redirect:/plantillas";
+    }
+
+    private void agregarLogoWord(XWPFTableCell celda, String archivo, ParagraphAlignment alineacion) throws IOException {
+        var recurso = new org.springframework.core.io.ClassPathResource("static/images/" + archivo);
+        try (var entrada = recurso.getInputStream()) {
+            byte[] bytes = entrada.readAllBytes();
+            var imagen = ImageIO.read(new ByteArrayInputStream(bytes));
+            double escala = 36.0 / Math.max(imagen.getWidth(), imagen.getHeight());
+            XWPFParagraph parrafo = celda.getParagraphs().get(0);
+            parrafo.setAlignment(alineacion);
+            parrafo.createRun().addPicture(new ByteArrayInputStream(bytes), Document.PICTURE_TYPE_PNG, archivo,
+                    Units.toEMU(imagen.getWidth() * escala), Units.toEMU(imagen.getHeight() * escala));
+        } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException e) {
+            throw new IOException("No se pudo insertar el logotipo " + archivo, e);
+        }
     }
 
     private String generarPlantillaPredeterminada(String nombreDependencia) {

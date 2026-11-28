@@ -25,8 +25,11 @@ public class DiaInhabilController {
     @GetMapping
     public String listar(Model model, org.springframework.security.core.Authentication auth) {
         model.addAttribute("diasInhabiles", service.listarTodos());
-        model.addAttribute("nuevoDia", new DiaInhabil());
-        model.addAttribute("fechaHoy", LocalDate.now());
+        LocalDate fechaMinima = LocalDate.now().plusDays(1);
+        DiaInhabil nuevoDia = new DiaInhabil();
+        nuevoDia.setFecha(fechaMinima);
+        model.addAttribute("nuevoDia", nuevoDia);
+        model.addAttribute("fechaMinima", fechaMinima);
         if (auth != null) {
             usuarioRepository.findByNumeroEmpleado(auth.getName())
                     .ifPresent(u -> model.addAttribute("usuarioActual", u));
@@ -39,6 +42,10 @@ public class DiaInhabilController {
         try {
             if (diaInhabil.getFecha() == null) {
                 redirectAttributes.addFlashAttribute("mensajeError", "La fecha del día inhábil es obligatoria.");
+                return "redirect:/dias-inhabiles";
+            }
+            if (!diaInhabil.getFecha().isAfter(LocalDate.now())) {
+                redirectAttributes.addFlashAttribute("mensajeError", "Selecciona una fecha a partir de mañana.");
                 return "redirect:/dias-inhabiles";
             }
             if (diaInhabil.getDescripcion() == null || diaInhabil.getDescripcion().trim().isEmpty()) {

@@ -34,11 +34,15 @@
             font-weight: 700;
             letter-spacing: 0.5px;
         }
+        @page { size: letter portrait; margin: 10mm; }
         @media print {
             body {
                 background: none;
                 margin: 0;
                 padding: 0;
+                font-size: 10pt;
+                line-height: 1.25;
+                print-color-adjust: exact;
             }
             .documento-oficial {
                 border: 1px solid #000;
@@ -46,7 +50,22 @@
                 margin: 0;
                 width: 100%;
                 max-width: 100%;
-                padding: 20px;
+                box-sizing: border-box;
+                padding: 10px 14px;
+            }
+            .header-tonala-border { margin-bottom: 9px; padding-bottom: 6px; }
+            .header-tonala-border img, .firma-dictamen img { max-height: 46px !important; }
+            .documento-oficial h3 { font-size: 15pt; }
+            .documento-oficial h4 { font-size: 12pt; }
+            .documento-oficial .mb-4 { margin-bottom: 9px !important; }
+            .documento-oficial .my-3 { margin-block: 7px !important; }
+            .documento-oficial p { margin-bottom: 7px; }
+            .badge-resolucion { font-size: 9pt; padding: 4px 9px; }
+            .documento-oficial .table > :not(caption) > * > * { padding: 3px 6px; }
+            .documento-oficial tr, .firma-dictamen { break-inside: avoid; }
+            .firma-dictamen, .pie-dictamen {
+                margin-top: 9px !important;
+                padding-top: 6px !important;
             }
             .no-print {
                 display: none !important;
@@ -78,12 +97,13 @@
 
     <!-- Encabezado Institucional -->
     <div class="header-tonala-border d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="max-height: 75px; width: auto;">
+        <img th:src="@{/images/escudo-tonala.png}" alt="Escudo de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
         <div class="text-end">
             <h4 class="fw-bold mb-0" style="color: #822828;">GOBIERNO MUNICIPAL DE TONALÁ</h4>
             <div class="small fw-semibold text-dark">DIRECCIÓN DE PADRÓN, LICENCIAS Y VISTO BUENO</div>
             <div class="small text-muted">ADMINISTRACIÓN CONSTITUCIONAL 2024 - 2027</div>
         </div>
+        <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
     </div>
 
     <!-- Título y Folio Central -->
@@ -128,10 +148,6 @@
                         <td class="fw-bold" th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.razonSocial : 'N/A'}"></td>
                     </tr>
                     <tr>
-                        <th class="table-light ps-3">Propietario / Titular:</th>
-                        <td th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.propietario : 'N/A'}"></td>
-                    </tr>
-                    <tr>
                         <th class="table-light ps-3">Giro Comercial Dictaminado:</th>
                         <td th:text="${solicitud.establecimiento != null ? solicitud.establecimiento.giro : 'N/A'}"></td>
                     </tr>
@@ -149,7 +165,7 @@
     </div>
 
     <!-- Oficios Municipales Vinculados -->
-    <div th:if="${not #lists.isEmpty(solicitud.solicitudOficios)}" class="mb-4">
+    <div th:if="${not #lists.isEmpty(oficiosVinculados)}" class="mb-4">
         <h6 class="fw-bold small text-uppercase text-secondary mb-2">
             <i class="bi bi-diagram-3 me-1"></i> Dependencias Técnicas Dictaminadoras:
         </h6>
@@ -164,15 +180,15 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="vinculo : ${solicitud.solicitudOficios}">
-                        <td class="fw-bold" style="color: #822828;" th:text="${vinculo.oficio.folioOficio}">OF-001</td>
-                        <td th:text="${vinculo.oficio.dependencia.nombre}">Ecología</td>
+                    <tr th:each="oficio : ${oficiosVinculados}">
+                        <td class="fw-bold" style="color: #822828;" th:text="${oficio.folioOficio}">OF-001</td>
+                        <td th:text="${oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</td>
                         <td>
-                            <span th:if="${vinculo.oficio.sentidoRespuesta == 'APROBADO'}" class="badge bg-success">Aprobado</span>
-                            <span th:if="${vinculo.oficio.sentidoRespuesta == 'RECHAZADO'}" class="badge bg-danger">Denegado</span>
-                            <span th:if="${vinculo.oficio.sentidoRespuesta == null}" class="badge bg-secondary">Registrado</span>
+                            <span th:if="${oficio.sentidoRespuesta == 'APROBADO'}" class="badge bg-success">Aprobado</span>
+                            <span th:if="${oficio.sentidoRespuesta == 'RECHAZADO'}" class="badge bg-danger">Denegado</span>
+                            <span th:if="${oficio.sentidoRespuesta == null}" class="badge bg-secondary">Registrado</span>
                         </td>
-                        <td th:text="${vinculo.oficio.numeroRespuesta != null ? vinculo.oficio.numeroRespuesta : 'En cómputo'}"></td>
+                        <td th:text="${oficio.numeroRespuesta != null ? oficio.numeroRespuesta : 'En cómputo'}"></td>
                     </tr>
                 </tbody>
             </table>
@@ -185,9 +201,9 @@
     </p>
 
     <!-- Bloque de Firma Digital Oficial del Director -->
-    <div class="text-center mt-4 pt-3 border-top" style="max-width: 400px; margin: 0 auto;">
+    <div class="firma-dictamen text-center mt-4 pt-3 border-top" style="max-width: 400px; margin: 0 auto;">
         <div class="mb-2">
-            <img th:src="@{/images/firma_director.png}" alt="Firma Digital Director" style="max-height: 75px; width: auto; display: block; margin: 0 auto;">
+            <img th:if="${firmaActiva != false}" th:src="@{${rutaFirma ?: '/images/firma_director.png'}}" alt="Firma Digital Director" style="max-height: 75px; width: auto; display: block; margin: 0 auto;">
         </div>
         <div class="fw-bold text-dark text-uppercase small" th:text="${nombreDirector != null ? nombreDirector : 'Lic. Roberto Carlos Morales Gómez'}">
             Lic. Roberto Carlos Morales Gómez
@@ -199,7 +215,7 @@
     </div>
 
     <!-- Pie del documento oficial -->
-    <div class="text-center text-muted border-top mt-4 pt-3" style="font-size: 0.72rem;">
+    <div class="pie-dictamen text-center text-muted border-top mt-4 pt-3" style="font-size: 0.72rem;">
         Palacio Municipal &bull; Calle Hidalgo #21, Tonalá Centro &bull; C.P. 45400 &bull; Tel. (33) 3586 6000 &bull; www.tonala.gob.mx
     </div>
 

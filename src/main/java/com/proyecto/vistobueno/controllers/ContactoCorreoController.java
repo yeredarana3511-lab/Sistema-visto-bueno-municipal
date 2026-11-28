@@ -16,6 +16,9 @@ import java.util.Map;
 @Controller
 public class ContactoCorreoController {
 
+    private static final List<String> INSTITUCIONES = List.of("Ecología", "Inspección y Reglamentos",
+            "Protección Civil y Bomberos", "Padrón y Licencias");
+
     private final ContactoCorreoRepository contactoCorreoRepository;
     private final ConfiguracionInstitucionalService configService;
 
@@ -48,7 +51,11 @@ public class ContactoCorreoController {
             redirectAttributes.addFlashAttribute("mensajeError", "El alias y correo son obligatorios.");
             return "redirect:/agenda-correos";
         }
-        ContactoCorreo contacto = new ContactoCorreo(alias.trim(), correo.trim(), (institucion != null ? institucion.trim() : "General"));
+        if (institucion == null || !INSTITUCIONES.contains(institucion.trim())) {
+            redirectAttributes.addFlashAttribute("mensajeError", "Selecciona una dependencia válida.");
+            return "redirect:/agenda-correos";
+        }
+        ContactoCorreo contacto = new ContactoCorreo(alias.trim(), correo.trim(), institucion.trim());
         contactoCorreoRepository.save(contacto);
         redirectAttributes.addFlashAttribute("mensajeExito", "Dirección oficial '" + alias + "' registrada exitosamente en la agenda.");
         return "redirect:/agenda-correos";
@@ -90,7 +97,10 @@ public class ContactoCorreoController {
         if (alias == null || alias.isBlank() || correo == null || correo.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Alias y Correo son obligatorios"));
         }
-        ContactoCorreo contacto = new ContactoCorreo(alias.trim(), correo.trim(), (institucion != null ? institucion.trim() : "General"));
+        if (institucion == null || !INSTITUCIONES.contains(institucion.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Selecciona una dependencia válida."));
+        }
+        ContactoCorreo contacto = new ContactoCorreo(alias.trim(), correo.trim(), institucion.trim());
         contactoCorreoRepository.save(contacto);
         return ResponseEntity.ok(contacto);
     }

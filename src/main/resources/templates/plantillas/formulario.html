@@ -111,7 +111,14 @@
                             </div>
                             <div class="col-12">
                                 <label for="correoContacto" class="form-label fw-semibold small text-secondary">Correo Electrónico Institucional (Gmail):</label>
-                                <input type="email" id="correoContacto" th:field="*{correoContacto}" class="form-control" placeholder="dependencia@tonala.gob.mx">
+                                <input type="email" id="correoContacto" th:field="*{correoContacto}" class="form-control"
+                                       list="correosAgenda" placeholder="dependencia@tonala.gob.mx">
+                                <datalist id="correosAgenda">
+                                    <th:block th:each="contacto : ${contactosAgenda}">
+                                        <option th:if="${#strings.equalsIgnoreCase(contacto.institucion, dependencia.nombre)}"
+                                                th:value="${contacto.correo}" th:label="${contacto.alias}"></option>
+                                    </th:block>
+                                </datalist>
                             </div>
                         </div>
 

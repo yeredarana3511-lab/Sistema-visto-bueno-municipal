@@ -75,8 +75,12 @@
                         <td>
                             <span class="badge" style="background-color: #822828; color: white;" th:text="${dep.prefijoFolio}">ECO</span>
                         </td>
-                        <td class="small" th:text="${dep.correoContacto != null ? dep.correoContacto : 'Sin correo configurado'}">
-                            contacto@municipio.gob.mx
+                        <td class="small">
+                            <div th:text="${#strings.isEmpty(dep.correoContacto) ? 'Sin correo configurado' : dep.correoContacto}"></div>
+                            <th:block th:each="contacto : ${contactosAgenda}">
+                                <div th:if="${#strings.equalsIgnoreCase(contacto.institucion, dep.nombre) and !#strings.equalsIgnoreCase(contacto.correo, dep.correoContacto)}"
+                                     th:text="|${contacto.alias} · ${contacto.correo}|"></div>
+                            </th:block>
                         </td>
                         <td th:text="${dep.secuenciaActual}">0</td>
                         <td>

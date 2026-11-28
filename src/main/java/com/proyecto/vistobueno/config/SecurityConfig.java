@@ -43,7 +43,10 @@ public class SecurityConfig {
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/uploads/**", "/webjars/**", "/favicon.ico", "/error", "/solicitudes/imprimir/**", "/buzon/responder/**").permitAll()
                         .requestMatchers("/login", "/login?error", "/login?logout").permitAll()
                         .requestMatchers("/", "/inicio").authenticated()
-                        .requestMatchers("/usuarios/**", "/roles/**", "/plantillas/**", "/agenda-correos/**", "/configuracion-firma/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        .requestMatchers("/dias-inhabiles", "/dias-inhabiles/**").hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISOR", "DIRECTOR")
+                        .requestMatchers("/solicitudes/nueva").hasAnyRole("SECRETARIA", "CAJERO")
+                        .requestMatchers("/usuarios/**", "/roles/**", "/plantillas/**", "/agenda-correos/**", "/configuracion-firma/**",
+                                "/api/contactos-correo/guardar", "/api/contactos-correo/eliminar/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

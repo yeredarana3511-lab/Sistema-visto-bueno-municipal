@@ -171,12 +171,13 @@
                                             <div th:id="'doc-print-' + ${dto.oficio.id}" class="border rounded p-4 bg-white shadow-sm">
                                                 <!-- Encabezado Institucional -->
                                                 <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                                                    <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="max-height: 55px; width: auto;">
+                                                    <img th:src="@{/images/escudo-tonala.png}" alt="Escudo de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
                                                     <div class="text-end">
                                                         <div class="fw-bold" style="color: #822828; font-size: 0.95rem;">GOBIERNO MUNICIPAL DE TONALÁ</div>
                                                         <div class="small text-muted">DIRECCIÓN GENERAL DE PADRÓN Y LICENCIAS</div>
                                                         <div class="small fw-semibold text-secondary">Cédula Oficial de Resolución y Visto Bueno Municipal</div>
                                                     </div>
+                                                    <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
                                                 </div>
 
                                                 <!-- Cédula Destacada de Resolución Recibida -->
@@ -268,12 +269,12 @@
                                                 <div class="small fw-bold text-secondary text-uppercase mb-1">
                                                     <i class="bi bi-envelope-paper me-1"></i> Contenido del Requerimiento Oficial Despachado:
                                                 </div>
-                                                <div class="p-3 my-2 bg-white border rounded" style="line-height: 1.6;" th:utext="${dto.oficio.contenidoDoc}">
+                                                <div class="contenido-oficio p-3 my-2 bg-white border rounded" style="line-height: 1.6;" th:utext="${dto.oficio.contenidoDoc}">
                                                     Contenido del oficio...
                                                 </div>
 
                                                 <!-- Firma Oficial del Director de Padrón y Licencias -->
-                                                <div class="mt-4 pt-3 border-top text-center" style="max-width: 380px; margin: 0 auto;">
+                                                <div class="firma-cedula mt-4 pt-3 border-top text-center" style="max-width: 380px; margin: 0 auto;">
                                                     <div th:if="${firmaActiva != false}" class="mb-2">
                                                         <img th:src="@{/images/firma_director.png}" alt="Firma Digital Director" style="max-height: 70px; width: auto; display: block; margin: 0 auto;">
                                                     </div>
@@ -316,18 +317,54 @@ function imprimirOficioBuzon(elementId) {
     const elemento = document.getElementById(elementId);
     if (!elemento) return;
     const ventanaImpresion = window.open('', '_blank', 'height=800,width=900');
+    if (!ventanaImpresion) return;
     ventanaImpresion.document.write('<!DOCTYPE html><html><head><title>Cédula de Respuesta Oficial - Gobierno de Tonalá</title>');
     ventanaImpresion.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">');
-    ventanaImpresion.document.write('<style>body{font-family: Arial, sans-serif; padding: 25px; color: #212529;} @media print { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; .no-print { display: none !important; } }</style>');
+    ventanaImpresion.document.write(`<style>
+        body { font-family: Arial, sans-serif; padding: 25px; color: #212529; }
+        @page { size: letter portrait; margin: 10mm; }
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                font-size: 10pt;
+                line-height: 1.25;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print { display: none !important; }
+            .p-3 { padding: 8px !important; }
+            .pb-3, .pt-3 { padding-top: 6px !important; padding-bottom: 6px !important; }
+            .mb-3, .my-2 { margin-bottom: 7px !important; }
+            .mt-4 { margin-top: 8px !important; }
+            .badge { white-space: normal; }
+            .badge.fs-6 { font-size: 9pt !important; }
+            .row { --bs-gutter-y: .25rem; }
+            .col-sm-6 { flex: 0 0 auto; width: 50%; }
+            img { max-height: 42px !important; }
+            .contenido-oficio, .contenido-oficio div, .contenido-oficio p {
+                line-height: 1.25 !important;
+            }
+            .contenido-oficio > div > div,
+            .contenido-oficio div[style*="padding"] {
+                padding: 8px 12px !important;
+            }
+            .contenido-oficio p { margin-bottom: 7px !important; }
+            .contenido-oficio table { margin-top: 5px !important; margin-bottom: 5px !important; }
+            .contenido-oficio td, .contenido-oficio th { padding: 4px 7px !important; }
+            .contenido-oficio div[style*="margin-top"] { margin-top: 8px !important; }
+            .firma-cedula, .contenido-oficio tr { break-inside: avoid; }
+        }
+    </style>`);
     ventanaImpresion.document.write('</head><body>');
     ventanaImpresion.document.write(elemento.innerHTML);
     ventanaImpresion.document.write('</body></html>');
-    ventanaImpresion.document.close();
-    ventanaImpresion.focus();
-    setTimeout(() => {
+    ventanaImpresion.addEventListener('afterprint', () => ventanaImpresion.close(), { once: true });
+    ventanaImpresion.addEventListener('load', () => {
+        ventanaImpresion.focus();
         ventanaImpresion.print();
-        ventanaImpresion.close();
-    }, 400);
+    }, { once: true });
+    ventanaImpresion.document.close();
 }
 </script>
 </body>

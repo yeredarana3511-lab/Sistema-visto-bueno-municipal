@@ -1,54 +1,5 @@
-### Compiled Class files & Build Outputs ###
+﻿.idea/
+*.iml
+out/
 target/
 build/
-out/
-bin/
-*.class
-
-### Uploads & Local Media Storage ###
-uploads/
-*.log
-logs/
-
-### Maven Wrapper ###
-.mvn/wrapper/maven-wrapper.jar
-
-### IntelliJ IDEA ###
-.idea/
-*.iws
-*.iml
-*.ipr
-out/
-
-### Eclipse / Spring Tool Suite (STS) ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings/
-.springBeans
-.sts4-cache/
-
-### Visual Studio Code ###
-.vscode/
-
-### NetBeans ###
-nbproject/private/
-nbbuild/
-dist/
-nbdist/
-.nb-gradle/
-
-### OS & Temporary Files ###
-.DS_Store
-Thumbs.db
-Desktop.ini
-*.tmp
-*.bak
-*.swp
-*~
-
-### Local Environment Overrides ###
-application-local.properties
-application-dev-local.properties
-.env

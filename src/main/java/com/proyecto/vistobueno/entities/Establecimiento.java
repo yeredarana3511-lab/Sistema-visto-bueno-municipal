@@ -2,10 +2,19 @@ package com.proyecto.vistobueno.entities;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.regex.Pattern;
 
 @Entity
 @Table(name = "establecimientos")
 public class Establecimiento {
+
+    private static final Pattern IDENTIFICACION_EN_DOMICILIO = Pattern.compile(
+            "(?iu)\\b(?:CURP|R\\.?F\\.?C\\.?)\\h*[:=]?\\h*(?=[A-Z0-9]*\\d)[A-Z0-9]{12,20}\\b");
+    private static final Pattern TELEFONO_EN_DOMICILIO = Pattern.compile(
+            "(?iu)\\b(?:TEL(?:[ÉE]FONO)?|CEL(?:ULAR)?)\\.?(?=\\h*(?:[:=;,+(\\d]|$))\\h*[:=]?\\h*"
+                    + "(?:\\+?[\\d(][\\d().\\h-]*(?:EXT\\.?\\h*\\d+)?)?");
+    private static final Pattern CODIGO_POSTAL_EN_DOMICILIO = Pattern.compile(
+            "(?iu)(?<=\\S)(?:\\h*,\\h*|\\h+)\\bC\\.?\\h*P\\.?\\h*[:=]?\\h*(?=\\d{5}\\b)");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,7 +48,7 @@ public class Establecimiento {
         this.folioContribuyente = folioContribuyente;
         this.razonSocial = razonSocial;
         this.giro = giro;
-        this.direccion = direccion;
+        setDireccion(direccion);
         this.fechaRegistro = LocalDateTime.now();
     }
 
@@ -56,8 +65,19 @@ public class Establecimiento {
     public String getGiro() { return giro; }
     public void setGiro(String giro) { this.giro = giro; }
 
-    public String getDireccion() { return direccion; }
-    public void setDireccion(String direccion) { this.direccion = direccion; }
+    public String getDireccion() { return limpiarDireccion(direccion); }
+    public void setDireccion(String direccion) { this.direccion = limpiarDireccion(direccion); }
+
+    private static String limpiarDireccion(String direccion) {
+        if (direccion == null) {
+            return null;
+        }
+        String limpia = IDENTIFICACION_EN_DOMICILIO.matcher(direccion).replaceAll("");
+        limpia = TELEFONO_EN_DOMICILIO.matcher(limpia).replaceAll(" ");
+        limpia = limpia.replaceAll("\\h+,", ",").replaceAll(",(?:\\h*,)+", ",")
+                .replaceAll("^[\\h,;]+|[\\h,;]+$", "").replaceAll("\\h{2,}", " ");
+        return CODIGO_POSTAL_EN_DOMICILIO.matcher(limpia).replaceAll(", C.P. ");
+    }
 
     public LocalDateTime getFechaRegistro() { return fechaRegistro; }
     public void setFechaRegistro(LocalDateTime fechaRegistro) { this.fechaRegistro = fechaRegistro; }

@@ -36,8 +36,8 @@
                     <i class="bi bi-cloud-arrow-up-fill me-1"></i> + Nueva Solicitud (OCR)
                 </a>
                 <!-- Para Admin y Supervisor: botón bloqueado en gris -->
-                <button sec:authorize="!hasAnyRole('SECRETARIA', 'CAJERO')" class="btn btn-secondary disabled" disabled title="Acceso restringido: Solo la Secretaría/Ventanilla captura solicitudes">
-                    <i class="bi bi-lock-fill me-1"></i> + Nueva Solicitud (Solo Secretaría)
+                <button sec:authorize="!hasAnyRole('SECRETARIA', 'CAJERO', 'SUPERVISOR', 'DIRECTOR')" class="btn btn-secondary disabled" disabled title="Acceso restringido: Solo el perfil Asistente administrativo captura solicitudes">
+                    <i class="bi bi-lock-fill me-1"></i> + Nueva Solicitud (Solo Asistente administrativo)
                 </button>
             </div>
         </div>
@@ -132,7 +132,7 @@
                                 <!-- Botón Dictamen BLOQUEADO en gris para Administrador y Secretaría -->
                                 <button sec:authorize="!hasAnyRole('SUPERVISOR', 'DIRECTOR')"
                                         type="button" class="btn btn-secondary disabled" disabled
-                                        title="Acceso denegado: El perfil Administrador/Secretaría no puede dictaminar. Función exclusiva del Supervisor.">
+                                        title="Acceso denegado: El perfil Administrador o Asistente administrativo no puede dictaminar. Función exclusiva del Supervisor.">
                                     <i class="bi bi-lock-fill"></i> Dictaminar
                                 </button>
                             </div>
