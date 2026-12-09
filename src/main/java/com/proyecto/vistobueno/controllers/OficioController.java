@@ -18,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -66,6 +67,7 @@ public class OficioController {
     @GetMapping("/oficios")
     public String verOficios(@RequestParam(value = "dependencia", required = false, defaultValue = "todos") String depFiltro,
                             @RequestParam(value = "semaforo", defaultValue = "todos") String semaforo,
+                            @RequestParam(value = "folio", required = false) String folioExpandido,
                             Model model, org.springframework.security.core.Authentication auth) {
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"))) {
             return "redirect:/inicio?denegado=true";
@@ -99,7 +101,9 @@ public class OficioController {
         List<OficioResumenDTO> oficiosAMostrar = "todos".equals(filtro) ? porColor
                 : porColor.stream().filter(o -> filtro.equals(o.getCodigoDependencia())).toList();
 
-        model.addAttribute("oficios", oficiosAMostrar);
+        model.addAttribute("folioExpandido", folioExpandido);
+        model.addAttribute("oficiosPorSolicitud", oficiosAMostrar.stream()
+                .collect(Collectors.groupingBy(OficioResumenDTO::getFolioSolicitud, LinkedHashMap::new, Collectors.toList())));
         model.addAttribute("oficiosPorDependencia", porColor.stream()
                 .collect(Collectors.groupingBy(OficioResumenDTO::getCodigoDependencia)));
 

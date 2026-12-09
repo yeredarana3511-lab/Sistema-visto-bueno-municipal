@@ -10,7 +10,6 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -37,7 +36,6 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        asegurarDirectoriosLocales();
         inicializarRolesPorDefecto();
         inicializarUsuariosPorDefecto();
         actualizarNombreAsistente();
@@ -59,20 +57,6 @@ public class DataInitializer implements CommandLineRunner {
                     usuario.setNombre(nombre);
                     usuarioRepository.save(usuario);
                 });
-    }
-
-    private void asegurarDirectoriosLocales() {
-        try {
-            File uploadsDir = new File("uploads/solicitudes");
-            if (!uploadsDir.exists()) {
-                boolean creado = uploadsDir.mkdirs();
-                if (creado) {
-                    log.info("Directorio local 'uploads/solicitudes' creado exitosamente.");
-                }
-            }
-        } catch (Exception e) {
-            log.warn("No se pudo verificar o crear el directorio de uploads: {}", e.getMessage());
-        }
     }
 
     private void inicializarRolesPorDefecto() {

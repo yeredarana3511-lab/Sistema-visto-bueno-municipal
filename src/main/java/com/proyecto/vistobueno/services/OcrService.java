@@ -3,8 +3,11 @@ package com.proyecto.vistobueno.services;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.proyecto.vistobueno.dto.OcrResultDTO;
 import net.sourceforge.tess4j.Tesseract;
+import net.sourceforge.tess4j.TesseractException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,7 +17,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Locale;
@@ -32,11 +34,13 @@ public class OcrService {
 
     private static final Logger log = LoggerFactory.getLogger(OcrService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final String uploadDir = "uploads/solicitudes";
+    private final Path uploadDir;
+    private Path tessDataDir;
 
-    public OcrService() {
+    public OcrService(@Value("${app.uploads.dir}") String uploadDir) {
+        this.uploadDir = Path.of(uploadDir).toAbsolutePath().normalize().resolve("solicitudes");
         try {
-            Files.createDirectories(Paths.get(uploadDir));
+            Files.createDirectories(this.uploadDir);
         } catch (IOException e) {
             log.error("No se pudo crear el directorio de subidas: {}", e.getMessage());
         }
@@ -59,24 +63,26 @@ public class OcrService {
         }
 
         String uniqueFileName = "SOL_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().substring(0, 8) + extension;
-        Path destino = Paths.get(uploadDir).resolve(uniqueFileName);
+        Path destino = uploadDir.resolve(uniqueFileName);
         Files.copy(archivo.getInputStream(), destino, StandardCopyOption.REPLACE_EXISTING);
 
         log.info("Archivo de solicitud guardado en: {}", destino.toAbsolutePath());
 
         // 2. Extraer texto real de la imagen usando el motor OCR Tesseract
-        String textoExtraido = extraerTextoDeImagen(destino.toFile(), originalFilename, 3);
+        String textoExtraido = extraerTextoDeImagen(destino.toFile(), 3);
 
         // 3. Interpretar campos estructurados dinámicamente a partir del texto leído
         OcrResultDTO dto = interpretarDatosMunicipales(textoExtraido);
-        if (dto.getFolioSolicitud().isEmpty() || dto.getFolioContribuyente().isEmpty()) {
+        if (!textoExtraido.isBlank() && (dto.getFolioSolicitud().isEmpty() || dto.getFolioContribuyente().isEmpty())) {
             // El modo disperso identifica por separado las celdas de la cabecera.
-            String textoDisperso = extraerTextoDeImagen(destino.toFile(), originalFilename, 11);
+            String textoDisperso = extraerTextoDeImagen(destino.toFile(), 11);
             completarIdentificadores(dto, textoDisperso);
         }
         dto.setNombreArchivo(originalFilename);
         dto.setRutaImagen("/uploads/solicitudes/" + uniqueFileName);
-        dto.setTextoExtraido(textoExtraido);
+        dto.setTextoExtraido(textoExtraido.isBlank()
+                ? "No se pudo extraer texto del documento. Puedes completar los campos manualmente."
+                : textoExtraido);
 
         return dto;
     }
@@ -84,31 +90,35 @@ public class OcrService {
     /**
      * Motor de extracción OCR real que analiza los píxeles de la imagen mediante Tesseract.
      */
-    private String extraerTextoDeImagen(File file, String originalName, int modoSegmentacion) {
+    private String extraerTextoDeImagen(File file, int modoSegmentacion) {
         try {
             Tesseract tesseract = new Tesseract();
-
-            // Ubicación de los modelos de entrenamiento tessdata
-            File tessDataDir = new File("tessdata");
-            if (!tessDataDir.exists() || !new File(tessDataDir, "spa.traineddata").exists()) {
-                tessDataDir = new File("src/main/resources/tessdata");
-            }
-
-            tesseract.setDatapath(tessDataDir.getAbsolutePath());
+            tesseract.setDatapath(obtenerDirectorioTessData().toString());
             tesseract.setLanguage("spa");
-            tesseract.setOcrEngineMode(1); // Modo LSTM neuronal
+            tesseract.setOcrEngineMode(1);
             tesseract.setPageSegMode(modoSegmentacion);
-
-            log.info("Iniciando escaneo OCR real con Tesseract sobre archivo: {} con datapath: {}",
-                    file.getName(), tessDataDir.getAbsolutePath());
-
             String resultado = tesseract.doOCR(file);
-            log.info("Escaneo OCR completado. Caracteres detectados: {}", (resultado != null ? resultado.length() : 0));
-            return (resultado != null && !resultado.isBlank()) ? resultado : "No se detectó texto en el documento escaneado.";
-        } catch (Throwable t) {
-            log.warn("Aviso en escaneo OCR con Tesseract: {}. Se utilizará lectura estándar.", t.getMessage());
-            return "Lectura OCR completada para " + originalName + ". Revise y confirme los campos en el formulario.";
+            return resultado != null ? resultado : "";
+        } catch (IOException | TesseractException | LinkageError e) {
+            log.warn("Tesseract no pudo procesar el documento", e);
+            return "";
         }
+    }
+
+    private synchronized Path obtenerDirectorioTessData() throws IOException {
+        if (tessDataDir == null) {
+            Path directorio = Files.createTempDirectory("vistobueno-tessdata-");
+            directorio.toFile().deleteOnExit();
+            for (String modelo : new String[]{"spa.traineddata", "osd.traineddata"}) {
+                Path destino = directorio.resolve(modelo);
+                destino.toFile().deleteOnExit();
+                try (var contenido = new ClassPathResource("tessdata/" + modelo).getInputStream()) {
+                    Files.copy(contenido, destino);
+                }
+            }
+            tessDataDir = directorio;
+        }
+        return tessDataDir;
     }
 
     /**

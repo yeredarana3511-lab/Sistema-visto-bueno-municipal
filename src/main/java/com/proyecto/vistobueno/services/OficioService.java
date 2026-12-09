@@ -41,6 +41,9 @@ public class OficioService {
     private JavaMailSender mailSender;
 
     @Autowired
+    private EnlaceDictamenService enlacesDictamen;
+
+    @Autowired
     private DependenciaRepository dependenciaRepository;
 
     @Autowired(required = false)
@@ -287,7 +290,7 @@ public class OficioService {
             if (mailSender != null) {
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
                 if (mimeMessage != null) {
-                    MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+                    MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
                     helper.setTo(destinatario);
                     if (correoRespuesta != null) {
                         helper.setReplyTo(correoRespuesta);
@@ -320,9 +323,11 @@ public class OficioService {
             return false;
         }
         try {
+            String estado = "APROBADO".equalsIgnoreCase(decision) ? "EN_PROCESO" : "CERRADO";
+            String enlace = enlacesDictamen.generar(folioSolicitud, estado);
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             if (mimeMessage != null) {
-                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
                 helper.setTo(destinatario.trim());
                 helper.setSubject("H. Ayuntamiento de Tonalá - Dictamen Oficial de Visto Bueno: " + folioSolicitud);
                 helper.setFrom(correoRemitente, "Gobierno de Tonalá - Dictamen Oficial");
@@ -351,10 +356,10 @@ public class OficioService {
                         + "</table>"
                         + "<div style=\"text-align: center; margin: 25px 0 15px; background: #fff8e1; border: 1px solid #ffe082; padding: 15px; border-radius: 6px;\">"
                         + "<p style=\"margin: 0 0 10px; font-weight: bold; color: #822828; font-size: 13px;\">ACUSE OFICIAL DISPONIBLE PARA IMPRESIÓN</p>"
-                        + "<a href=\"http://localhost:8080/solicitudes/imprimir/" + folioSolicitud + "\" style=\"background-color: #822828; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; font-size: 14px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);\">"
+                        + "<a href=\"" + org.springframework.web.util.HtmlUtils.htmlEscape(enlace) + "\" style=\"background-color: #822828; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; font-size: 14px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);\">"
                         + "🖨️ IMPRIMIR FORMATO OFICIAL DEL FOLIO"
                         + "</a>"
-                        + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 8px;\">Haga clic en el botón superior para visualizar y descargar el formato oficial con sellos institucionales.</div>"
+                        + "<div style=\"font-size: 11px; color: #6c757d; margin-top: 8px;\">El enlace permite abrir e imprimir este dictamen durante 30 días y no requiere iniciar sesión.</div>"
                         + "</div>"
                         + "<div style=\"text-align: center; margin-top: 30px; border-top: 1px dashed #dee2e6; padding-top: 18px;\">"
                         + "<p style=\"margin: 0 0 4px; font-weight: bold; font-size: 12px; color: #495057;\">ATENTAMENTE</p>"
@@ -421,7 +426,8 @@ public class OficioService {
                 SimpleMailMessage mensaje = new SimpleMailMessage();
                 mensaje.setTo(destinatario.trim());
                 mensaje.setSubject("Dictamen Oficial de Visto Bueno: " + folioSolicitud);
-                mensaje.setText("Folio: " + folioSolicitud + "\nResolución: " + decision + "\nObservaciones: " + observaciones);
+                mensaje.setText("Folio: " + folioSolicitud + "\nResolución: " + decision + "\nObservaciones: " + observaciones
+                        + "\n\nImprimir dictamen (disponible durante 30 días): " + enlace);
                 mensaje.setFrom(correoRemitente);
                 mailSender.send(mensaje);
                 return true;
@@ -661,8 +667,8 @@ public class OficioService {
             for (var respuesta : respuestasGmailService.consultarDictamenes(resumenes)) {
                 Oficio oficio = porFolio.get(respuesta.folio());
                 String sentido = respuesta.dictamenPara(oficio);
-                if (sentido == null || respuesta.fecha() == null
-                        || respuesta.fecha().isBefore(oficio.getFechaEnvio().truncatedTo(java.time.temporal.ChronoUnit.SECONDS))) {
+                // El folio, la referencia y el remitente identifican la respuesta aunque el oficio se haya reenviado.
+                if (sentido == null || respuesta.fecha() == null) {
                     continue;
                 }
                 var numero = java.util.regex.Pattern.compile("(?im)^N[uú]mero de oficio de respuesta:[\\h]*([^\\r\\n]{1,100})$")

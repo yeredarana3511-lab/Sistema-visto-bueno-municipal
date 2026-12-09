@@ -144,6 +144,36 @@ class OficioControllerTest {
         verify(oficioService).enviarCorreoOficioExistente(1L, "ins");
     }
 
+    @Test
+    void agrupaLasDependenciasDeUnFolioYAbreSuGrupoAlFiltrar() throws Exception {
+        var auth = autenticar("ROLE_SUPERVISOR");
+        var ecologia = oficio(1L, "Ecología", "ECO");
+        var inspeccion = oficio(2L, "Inspección y Reglamentos", "INS");
+        var proteccion = oficio(3L, "Protección Civil y Bomberos", "PC");
+        var otraSolicitud = oficio(4L, "Ecología", "ECO");
+        otraSolicitud.setFolioSolicitud("SOL-0002");
+        otraSolicitud.getOficio().setFolioOficio("ECO-2026-0002");
+        inspeccion.getOficio().setNumeroRespuesta("INS-RESP-1");
+        inspeccion.getOficio().setSentidoRespuesta("RECHAZADO");
+        when(oficioService.obtenerResumenOficios())
+                .thenReturn(List.of(ecologia, inspeccion, proteccion, otraSolicitud));
+
+        mvc.perform(get("/oficios").principal(auth))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("aria-label=\"Oficios de SOL-0001\"")))
+                .andExpect(content().string(containsString("aria-label=\"Oficios de SOL-0002\"")))
+                .andExpect(content().string(containsString("3 oficios")))
+                .andExpect(content().string(containsString("dependencia=ins&amp;semaforo=todos&amp;folio=SOL-0001#filtroBandejas")))
+                .andExpect(content().string(containsString("Denegado")));
+
+        mvc.perform(get("/oficios").param("dependencia", "ins").param("folio", "SOL-0001").principal(auth))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(" open=\"open\"")))
+                .andExpect(content().string(containsString("INS-2026-0001")))
+                .andExpect(content().string(not(containsString("PC-2026-0001"))))
+                .andExpect(content().string(not(containsString("SOL-0002"))));
+    }
+
     private UsernamePasswordAuthenticationToken autenticar(String rol) {
         var auth = new UsernamePasswordAuthenticationToken("E01", "prueba", AuthorityUtils.createAuthorityList(rol));
         SecurityContextHolder.getContext().setAuthentication(auth);

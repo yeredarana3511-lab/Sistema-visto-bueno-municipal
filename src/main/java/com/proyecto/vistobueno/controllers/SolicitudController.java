@@ -4,9 +4,11 @@ import com.proyecto.vistobueno.dto.OcrResultDTO;
 import com.proyecto.vistobueno.entities.Solicitud;
 import com.proyecto.vistobueno.model.UsuarioSistema;
 import com.proyecto.vistobueno.repository.UsuarioSistemaRepository;
+import com.proyecto.vistobueno.services.EnlaceDictamenService;
 import com.proyecto.vistobueno.services.OcrService;
 import com.proyecto.vistobueno.services.SolicitudService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ public class SolicitudController {
 
     private static final Logger log = LoggerFactory.getLogger(SolicitudController.class);
 
+    private final EnlaceDictamenService enlacesDictamen;
     private final SolicitudService solicitudService;
     private final OcrService ocrService;
     private final UsuarioSistemaRepository usuarioRepository;
@@ -35,10 +38,12 @@ public class SolicitudController {
 
     public SolicitudController(SolicitudService solicitudService,
                                OcrService ocrService,
-                               UsuarioSistemaRepository usuarioRepository) {
+                               UsuarioSistemaRepository usuarioRepository,
+                               EnlaceDictamenService enlacesDictamen) {
         this.solicitudService = solicitudService;
         this.ocrService = ocrService;
         this.usuarioRepository = usuarioRepository;
+        this.enlacesDictamen = enlacesDictamen;
     }
 
     /**
@@ -151,12 +156,32 @@ public class SolicitudController {
     }
 
     /**
-     * Formato Oficial de Impresión del Folio y Dictamen (Acceso público y para el tramitante)
+     * Formato oficial de impresión para usuarios internos.
      */
     @GetMapping("/imprimir/{folio}")
     public String imprimirFolio(@PathVariable("folio") String folio, Model model) {
         Solicitud solicitud = solicitudService.buscarPorFolio(folio)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no encontrada"));
+        return prepararImpresion(solicitud, model);
+    }
+
+    @GetMapping("/dictamen-para-imprimir/{folio}")
+    public String imprimirDictamenDelCorreo(@PathVariable String folio, @RequestParam String estado,
+                                            @RequestParam long vence, @RequestParam String firma,
+                                            Model model, HttpServletResponse respuesta) {
+        respuesta.setHeader("Cache-Control", "no-store");
+        respuesta.setHeader("Referrer-Policy", "no-referrer");
+        if (!enlacesDictamen.esValido(folio, estado, vence, firma)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Enlace no disponible");
+        }
+        Solicitud solicitud = solicitudService.buscarPorFolio(folio)
+                .filter(s -> estado.equals(s.getEstado()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enlace no disponible"));
+        model.addAttribute("desdeCorreo", true);
+        return prepararImpresion(solicitud, model);
+    }
+
+    private String prepararImpresion(Solicitud solicitud, Model model) {
         model.addAttribute("solicitud", solicitud);
         model.addAttribute("oficiosVinculados", solicitudService.listarOficiosVinculados(solicitud.getFolioSolicitud()));
         if (configService != null) {

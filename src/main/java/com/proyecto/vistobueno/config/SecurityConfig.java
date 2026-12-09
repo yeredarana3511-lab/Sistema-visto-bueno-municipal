@@ -39,7 +39,9 @@ public class SecurityConfig {
         http
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/css/**", "/js/**", "/images/**", "/uploads/**", "/webjars/**", "/favicon.ico", "/error", "/solicitudes/imprimir/**").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**", "/favicon.ico", "/error").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/solicitudes/dictamen-para-imprimir/*").permitAll()
+                        .requestMatchers("/uploads/**", "/solicitudes/imprimir/**").authenticated()
                         .requestMatchers("/buzon/responder", "/buzon/responder/**").hasAnyRole("SUPERVISOR", "DIRECTOR")
                         .requestMatchers("/login", "/login?error", "/login?logout").permitAll()
                         .requestMatchers("/", "/inicio").authenticated()
@@ -52,7 +54,7 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login")
                         .loginProcessingUrl("/login")
-                        .defaultSuccessUrl("/inicio", true)
+                        .defaultSuccessUrl("/inicio")
                         .failureUrl("/login?error=true")
                         .permitAll()
                 )

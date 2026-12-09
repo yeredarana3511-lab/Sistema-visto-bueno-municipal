@@ -47,6 +47,9 @@ class OficioServiceTest {
     @Mock
     private SolicitudOficioRepository solicitudOficioRepository;
 
+    @Mock
+    private EnlaceDictamenService enlacesDictamen;
+
     @InjectMocks
     private OficioService oficioService;
 
@@ -57,6 +60,73 @@ class OficioServiceTest {
         dependenciaEcologia = new Dependencia("Ecología", "ecologia@municipio.gob.mx", "ECO");
         dependenciaEcologia.setId(1L);
         dependenciaEcologia.setSecuenciaActual(5);
+    }
+
+    @Test
+    void elCorreoIncluyeSuEnlaceFirmadoYElEscudoDentroDelFormato() throws Exception {
+        var mensaje = new MimeMessage(Session.getInstance(new Properties()));
+        when(mailSender.createMimeMessage()).thenReturn(mensaje);
+        String enlace = "https://portal.example.test/solicitudes/dictamen-para-imprimir/SOL-PRUEBA?estado=CERRADO&vence=123&firma=prueba";
+        when(enlacesDictamen.generar("SOL-PRUEBA", "CERRADO")).thenReturn(enlace);
+
+        assertTrue(oficioService.enviarCorreoDictamen("persona@example.test", "SOL-PRUEBA",
+                "Comercio de prueba", "RECHAZADO", "Sin datos personales"));
+        verify(mailSender).send(mensaje);
+        mensaje.saveChanges();
+
+        var contenido = (jakarta.mail.Multipart) mensaje.getContent();
+        assertTrue(mensaje.isMimeType("multipart/related"));
+        String html = (String) contenido.getBodyPart(0).getContent();
+        assertTrue(html.contains("href=\"" + enlace.replace("&", "&amp;") + "\""));
+        assertTrue(html.contains("cid:escudoTonala"));
+        jakarta.mail.BodyPart escudo = null;
+        for (int i = 1; i < contenido.getCount(); i++) {
+            var parte = (jakarta.mail.internet.MimeBodyPart) contenido.getBodyPart(i);
+            if ("<escudoTonala>".equals(parte.getContentID())) {
+                escudo = parte;
+                break;
+            }
+        }
+        assertNotNull(escudo);
+        assertTrue(escudo.isMimeType("image/png"));
+        assertEquals(jakarta.mail.Part.INLINE, escudo.getDisposition());
+    }
+
+    @Test
+    void muestraElFolioGuardadoEnElContenidoDeUnOficioExistente() {
+        Oficio oficio = new Oficio();
+        oficio.setFolioOficio("INS-2026-0002");
+        oficio.setContenidoDoc("<strong>Folio Oficial:</strong> {{FOLIO_OFICIO}}");
+
+        assertEquals("<strong>Folio Oficial:</strong> INS-2026-0002", oficio.getContenidoDoc());
+    }
+
+    @Test
+    void registraRechazoCuandoElCorreoYElEnvioTienenDistintaHoraLocal() throws Exception {
+        String folio = "ECO-2026-0042";
+        String correo = "ecologia@municipio.gob.mx";
+        String referencia = "12345678-1234-1234-1234-123456789abc";
+        Oficio oficio = new Oficio();
+        oficio.setId(42L);
+        oficio.setFolioOficio(folio);
+        oficio.setEmailDestino(correo);
+        oficio.setTokenRespuestaCorreo(referencia);
+        oficio.setFechaEnvio(LocalDateTime.of(2026, 11, 30, 18, 0));
+
+        LocalDateTime recepcionEnTonala = LocalDateTime.of(2026, 11, 30, 12, 1);
+        var respuesta = new RespuestasGmailService.RespuestaCorreo(folio, correo,
+                "Dictamen RECHAZADO - Oficio [" + folio + "] [Ref:" + referencia + "]",
+                recepcionEnTonala, "Sentido del dictamen: RECHAZADO");
+
+        when(respuestasGmailService.estaConfigurado()).thenReturn(true);
+        when(oficioRepository.findByFechaEnvioIsNotNullAndTokenRespuestaCorreoIsNotNullAndNumeroRespuestaIsNull())
+                .thenReturn(List.of(oficio));
+        when(respuestasGmailService.consultarDictamenes(any())).thenReturn(List.of(respuesta));
+
+        oficioService.sincronizarDictamenesGmail();
+
+        verify(oficioRepository).registrarDictamenCorreo(42L, referencia, correo, "RECHAZADO",
+                "GMAIL-42", respuesta.texto(), recepcionEnTonala);
     }
 
     @Test

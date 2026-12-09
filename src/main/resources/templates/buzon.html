@@ -152,7 +152,7 @@
                                     <i class="bi bi-file-earmark-text"></i>
                                 </button>
                                 <!-- Imprimir Formato Oficial -->
-                                <button type="button" class="btn btn-outline-dark" th:onclick="'imprimirOficioBuzon(\'doc-print-' + ${dto.oficio.id} + '\')'" title="Imprimir Formato">
+                                <button type="button" class="btn btn-outline-dark" th:attr="data-documento=|doc-print-${dto.oficio.id}|" onclick="imprimirOficio(this.dataset.documento)" title="Imprimir Formato">
                                     <i class="bi bi-printer"></i>
                                 </button>
                             </div>
@@ -289,7 +289,7 @@
                                             </div>
                                         </div>
                                         <div class="modal-footer d-flex justify-content-between">
-                                            <button type="button" class="btn btn-outline-dark btn-sm" th:onclick="'imprimirOficioBuzon(\'doc-print-' + ${dto.oficio.id} + '\')'">
+                                            <button type="button" class="btn btn-outline-dark btn-sm" th:attr="data-documento=|doc-print-${dto.oficio.id}|" onclick="imprimirOficio(this.dataset.documento)">
                                                 <i class="bi bi-printer-fill me-1"></i> Imprimir Cédula Oficial
                                             </button>
                                             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
@@ -312,60 +312,6 @@
 
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-function imprimirOficioBuzon(elementId) {
-    const elemento = document.getElementById(elementId);
-    if (!elemento) return;
-    const ventanaImpresion = window.open('', '_blank', 'height=800,width=900');
-    if (!ventanaImpresion) return;
-    ventanaImpresion.document.write('<!DOCTYPE html><html><head><title>Cédula de Respuesta Oficial - Gobierno de Tonalá</title>');
-    ventanaImpresion.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">');
-    ventanaImpresion.document.write(`<style>
-        body { font-family: Arial, sans-serif; padding: 25px; color: #212529; }
-        @page { size: letter portrait; margin: 10mm; }
-        @media print {
-            body {
-                margin: 0;
-                padding: 0;
-                font-size: 10pt;
-                line-height: 1.25;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            .no-print { display: none !important; }
-            .p-3 { padding: 8px !important; }
-            .pb-3, .pt-3 { padding-top: 6px !important; padding-bottom: 6px !important; }
-            .mb-3, .my-2 { margin-bottom: 7px !important; }
-            .mt-4 { margin-top: 8px !important; }
-            .badge { white-space: normal; }
-            .badge.fs-6 { font-size: 9pt !important; }
-            .row { --bs-gutter-y: .25rem; }
-            .col-sm-6 { flex: 0 0 auto; width: 50%; }
-            img { max-height: 42px !important; }
-            .contenido-oficio, .contenido-oficio div, .contenido-oficio p {
-                line-height: 1.25 !important;
-            }
-            .contenido-oficio > div > div,
-            .contenido-oficio div[style*="padding"] {
-                padding: 8px 12px !important;
-            }
-            .contenido-oficio p { margin-bottom: 7px !important; }
-            .contenido-oficio table { margin-top: 5px !important; margin-bottom: 5px !important; }
-            .contenido-oficio td, .contenido-oficio th { padding: 4px 7px !important; }
-            .contenido-oficio div[style*="margin-top"] { margin-top: 8px !important; }
-            .firma-cedula, .contenido-oficio tr { break-inside: avoid; }
-        }
-    </style>`);
-    ventanaImpresion.document.write('</head><body>');
-    ventanaImpresion.document.write(elemento.innerHTML);
-    ventanaImpresion.document.write('</body></html>');
-    ventanaImpresion.addEventListener('afterprint', () => ventanaImpresion.close(), { once: true });
-    ventanaImpresion.addEventListener('load', () => {
-        ventanaImpresion.focus();
-        ventanaImpresion.print();
-    }, { once: true });
-    ventanaImpresion.document.close();
-}
-</script>
+<script th:src="@{/js/imprimir-oficio.js}"></script>
 </body>
 </html>

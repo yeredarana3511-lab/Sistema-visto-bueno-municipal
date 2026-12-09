@@ -38,6 +38,9 @@
         }
     </style>
     <style>
+        .seguimiento-solicitud > summary { cursor: pointer; color: #822828; }
+        .seguimiento-solicitud > summary:hover, .seguimiento-solicitud > summary:focus-visible { background: #f8f9fa; }
+        #filtroBandejas { scroll-margin-top: 6rem; }
         .filtro-semaforo:hover, .filtro-semaforo:focus-visible { filter: brightness(.85); }
         .filtro-semaforo[aria-current="true"] { outline: 2px solid #343a40; outline-offset: 2px; }
     </style>
@@ -151,7 +154,7 @@
                         <i class="bi bi-funnel-fill me-1" style="color: #822828;"></i>Filtrar por Dependencia:
                     </span>
                 </div>
-                <div class="btn-group btn-group-sm flex-wrap gap-1" id="filtroBandejas" role="group">
+                <div class="btn-group btn-group-sm flex-wrap gap-1" id="filtroBandejas" role="group" aria-label="Filtrar por dependencia">
                     <a th:href="@{/oficios(semaforo=${semaforoFiltro})}" class="btn btn-tab-filtro"
                        th:classappend="${depFiltro == 'todos'} ? 'active'" th:attr="aria-current=${depFiltro == 'todos' ? 'page' : null}">
                         <i class="bi bi-grid-fill me-1"></i> Todos los Oficios
@@ -200,188 +203,196 @@
         </div>
     </section>
 
-    <!-- Tabla Unificada de Seguimiento de Oficios -->
-    <div class="card card-tonala shadow-sm mb-4">
-        <div class="card-body p-0 table-responsive">
-            <table class="table table-hover align-middle mb-0" id="tablaOficios">
-                <thead class="table-light text-secondary small">
-                    <tr>
-                        <th class="ps-3">Folio Oficio</th>
-                        <th>Dependencia</th>
-                        <th>Solicitud</th>
-                        <th>Fecha Inicio Conteo</th>
-                        <th>Días Hábiles</th>
-                        <th>Semáforo</th>
-                        <th>Estado Cierre</th>
-                        <th>Respuesta Registrada</th>
-                        <th>Envío Gmail</th>
-                        <th class="text-end pe-3">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:if="${#lists.isEmpty(oficios)}">
-                        <td colspan="10" class="text-center py-5 text-muted">
-                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                            No hay oficios para esta bandeja.
-                        </td>
-                    </tr>
-                    <tr th:each="dto : ${oficios}">
-                                <td class="ps-3">
-                                    <span class="fw-bold" style="color: #822828;" th:text="${dto.oficio.folioOficio}">OF-001</span>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border fw-semibold" th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</span>
-                                    <div class="text-muted" style="font-size: 0.72rem;" th:text="${dto.oficio.dependencia?.correoContacto}"></div>
-                                </td>
-                                <td>
-                                    <a th:if="${dto.folioSolicitud != 'N/A'}" th:href="@{'/solicitudes/detalle/' + ${dto.folioSolicitud}}" class="fw-semibold text-decoration-none" th:text="${dto.folioSolicitud}">
-                                        SOL-001
-                                    </a>
-                                    <span th:if="${dto.folioSolicitud == 'N/A'}" class="text-muted">N/A</span>
-                                </td>
-                                <td class="small" th:text="${dto.oficio.fechaInicioConteo != null ? #temporals.format(dto.oficio.fechaInicioConteo, 'dd/MM/yyyy') : 'N/A'}">
-                                    19/11/2026
-                                </td>
-                                <td>
-                                    <strong class="fs-6" th:text="${dto.diasHabiles}">0</strong> <span class="small text-muted">días</span>
-                                </td>
-                                <td>
-                                    <span class="legend-badge" th:classappend="${dto.badgeClass}" th:text="${dto.colorSemaforo}">VERDE</span>
-                                </td>
-                                <td>
-                                    <span th:if="${dto.oficio.estadoCierre}" class="badge bg-dark">
-                                        <i class="bi bi-lock-fill me-1"></i> Cerrado
-                                    </span>
-                                    <span th:unless="${dto.oficio.estadoCierre}" class="badge bg-success">
-                                        <i class="bi bi-clock-history me-1"></i> En Cómputo
-                                    </span>
-                                </td>
-                                <td>
-                                    <div th:if="${dto.oficio.numeroRespuesta != null}">
-                                        <span class="badge bg-dark" th:text="'No. ' + ${dto.oficio.numeroRespuesta}"></span>
-                                        <div class="mt-1">
-                                            <span th:if="${dto.oficio.sentidoRespuesta == 'APROBADO'}" class="badge bg-success small">
-                                                <i class="bi bi-check-circle-fill me-1"></i> Aprobado
-                                            </span>
-                                            <span th:if="${dto.oficio.sentidoRespuesta == 'RECHAZADO'}" class="badge bg-danger small">
-                                                <i class="bi bi-x-circle-fill me-1"></i> Denegado
-                                            </span>
-                                            <span th:if="${dto.oficio.sentidoRespuesta == null}" class="badge bg-secondary small">
-                                                <i class="bi bi-info-circle me-1"></i> Registrado
-                                            </span>
-                                        </div>
-                                        <div th:if="${dto.oficio.fechaRespuesta != null}" class="small text-muted"
-                                             th:text="${#temporals.format(dto.oficio.fechaRespuesta, 'dd/MM/yyyy')}"></div>
-                                        <div th:if="${dto.oficio.observacionesRespuesta}" class="small"
-                                             th:text="${dto.oficio.observacionesRespuesta}"></div>
+    <section class="card card-tonala shadow-sm mb-4" aria-label="Oficios por solicitud">
+        <p th:if="${#maps.isEmpty(oficiosPorSolicitud)}" class="text-center py-5 text-muted mb-0">
+            <i class="bi bi-inbox fs-1 d-block mb-2" aria-hidden="true"></i>
+            No hay oficios para esta bandeja.
+        </p>
+        <details th:each="grupo, estado : ${oficiosPorSolicitud}" class="seguimiento-solicitud"
+                 th:classappend="${!estado.last} ? 'border-bottom'"
+                 th:open="${grupo.key == folioExpandido}">
+            <summary class="px-3 py-3 fw-semibold">
+                <span th:text="${grupo.key == 'N/A' ? 'Sin solicitud vinculada' : grupo.key}">SOL-001</span>
+                <span class="text-muted fw-normal small ms-2"
+                      th:text="|${#lists.size(grupo.value)} ${#lists.size(grupo.value) == 1 ? 'oficio' : 'oficios'}|"></span>
+            </summary>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0"
+                       th:attr="aria-label=|Oficios de ${grupo.key == 'N/A' ? 'solicitudes sin vínculo' : grupo.key}|">
+                    <thead class="table-light text-secondary small">
+                        <tr>
+                            <th scope="col" class="ps-3">Folio de oficio</th>
+                            <th scope="col">Dependencia</th>
+                            <th scope="col">Inicio del cómputo</th>
+                            <th scope="col">Días hábiles</th>
+                            <th scope="col">Semáforo</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Respuesta registrada</th>
+                            <th scope="col">Envío Gmail</th>
+                            <th scope="col" class="text-end pe-3">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="dto : ${grupo.value}">
+                            <td class="ps-3">
+                                <span class="fw-bold" style="color: #822828;" th:text="${dto.oficio.folioOficio}">OF-001</span>
+                            </td>
+                            <td>
+                                <a th:if="${codigosDependencia.contains(dto.codigoDependencia)}"
+                                   th:href="@{/oficios(dependencia=${dto.codigoDependencia},semaforo=${semaforoFiltro},folio=${grupo.key})} + '#filtroBandejas'"
+                                   class="fw-semibold" th:text="${dto.oficio.dependencia.nombre}">Ecología</a>
+                                <span th:unless="${codigosDependencia.contains(dto.codigoDependencia)}"
+                                      class="fw-semibold" th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}"></span>
+                                <div class="text-muted" style="font-size: 0.72rem;" th:text="${dto.oficio.dependencia?.correoContacto}"></div>
+                            </td>
+                            <td class="small" th:text="${dto.oficio.fechaInicioConteo != null ? #temporals.format(dto.oficio.fechaInicioConteo, 'dd/MM/yyyy') : 'N/A'}">
+                                19/11/2026
+                            </td>
+                            <td>
+                                <strong class="fs-6" th:text="${dto.diasHabiles}">0</strong> <span class="small text-muted">días</span>
+                            </td>
+                            <td>
+                                <span class="legend-badge" th:classappend="${dto.badgeClass}" th:text="${dto.colorSemaforo}">VERDE</span>
+                            </td>
+                            <td>
+                                <span th:if="${dto.oficio.estadoCierre}" class="badge bg-dark">
+                                    <i class="bi bi-lock-fill me-1"></i> Cerrado
+                                </span>
+                                <span th:unless="${dto.oficio.estadoCierre}" class="badge bg-success">
+                                    <i class="bi bi-clock-history me-1"></i> En Cómputo
+                                </span>
+                            </td>
+                            <td>
+                                <div th:if="${dto.oficio.numeroRespuesta != null}">
+                                    <span class="badge bg-dark" th:text="'No. ' + ${dto.oficio.numeroRespuesta}"></span>
+                                    <div class="mt-1">
+                                        <span th:if="${dto.oficio.sentidoRespuesta == 'APROBADO'}" class="badge bg-success small">
+                                            <i class="bi bi-check-circle-fill me-1"></i> Aprobado
+                                        </span>
+                                        <span th:if="${dto.oficio.sentidoRespuesta == 'RECHAZADO'}" class="badge bg-danger small">
+                                            <i class="bi bi-x-circle-fill me-1"></i> Denegado
+                                        </span>
+                                        <span th:if="${dto.oficio.sentidoRespuesta == 'CONDICIONADO'}" class="badge bg-warning text-dark small">
+                                            <i class="bi bi-exclamation-circle me-1"></i> Condicionado
+                                        </span>
+                                        <span th:if="${dto.oficio.sentidoRespuesta == null}" class="badge bg-secondary small">
+                                            <i class="bi bi-info-circle me-1"></i> Registrado
+                                        </span>
                                     </div>
-                                    <span th:if="${dto.oficio.numeroRespuesta == null}" class="text-muted small">Sin respuesta</span>
-                                </td>
-                                <td>
-                                    <div th:if="${dto.oficio.fechaEnvio != null}" class="small text-success">
-                                        <i class="bi bi-envelope-check-fill me-1"></i> Enviado
-                                        <div class="text-muted" style="font-size: 0.7rem;" th:text="${#temporals.format(dto.oficio.fechaEnvio, 'dd/MM/yyyy HH:mm')}"></div>
-                                    </div>
-                                    <span th:if="${dto.oficio.fechaEnvio == null}" class="badge bg-light text-muted border">No enviado</span>
-                                </td>
-                                <td class="text-end pe-3">
-                                    <div class="btn-group btn-group-sm">
-                                        <!-- Ver Contenido Documento -->
-                                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" th:data-bs-target="'#modalVerDoc-' + ${dto.oficio.id}" title="Ver Documento Generado">
-                                            <i class="bi bi-file-earmark-text"></i>
-                                        </button>
+                                    <div th:if="${dto.oficio.fechaRespuesta != null}" class="small text-muted"
+                                         th:text="${#temporals.format(dto.oficio.fechaRespuesta, 'dd/MM/yyyy')}"></div>
+                                    <div th:if="${dto.oficio.observacionesRespuesta}" class="small"
+                                         th:text="${dto.oficio.observacionesRespuesta}"></div>
+                                </div>
+                                <span th:if="${dto.oficio.numeroRespuesta == null}" class="text-muted small">Sin respuesta</span>
+                            </td>
+                            <td>
+                                <div th:if="${dto.oficio.fechaEnvio != null}" class="small text-success">
+                                    <i class="bi bi-envelope-check-fill me-1"></i> Enviado
+                                    <div class="text-muted" style="font-size: 0.7rem;" th:text="${#temporals.format(dto.oficio.fechaEnvio, 'dd/MM/yyyy HH:mm')}"></div>
+                                </div>
+                                <span th:if="${dto.oficio.fechaEnvio == null}" class="badge bg-light text-muted border">No enviado</span>
+                            </td>
+                            <td class="text-end pe-3">
+                                <div class="btn-group btn-group-sm">
+                                    <!-- Ver Contenido Documento -->
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" th:data-bs-target="'#modalVerDoc-' + ${dto.oficio.id}" title="Ver Documento Generado">
+                                        <i class="bi bi-file-earmark-text"></i>
+                                    </button>
 
-                                    </div>
+                                </div>
 
-                                    <form sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')"
-                                          th:if="${dto.oficio.dependencia != null}"
-                                          th:action="@{/oficios/enviar-correo}" method="post" class="mt-1"
-                                          onsubmit="return confirmarEnvioOficio(this);"
-                                          th:attr="data-oficio=${dto.oficio.folioOficio},data-correo=${dto.oficio.dependencia.correoContacto},data-destino=${dto.oficio.dependencia.nombre}">
-                                        <input type="hidden" name="dependenciaEnvio" th:value="${dto.codigoDependencia}">
-                                        <input type="hidden" name="oficioId" th:value="${dto.oficio.id}">
-                                        <input type="hidden" name="dependencia" th:value="${depFiltro}">
-                                        <input type="hidden" name="semaforo" th:value="${semaforoFiltro}">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">
-                                            <i class="bi bi-envelope me-1"></i>Enviar por Gmail
-                                        </button>
-                                    </form>
+                                <form sec:authorize="hasAnyRole('SECRETARIA', 'CAJERO')"
+                                      th:if="${dto.oficio.dependencia != null}"
+                                      th:action="@{/oficios/enviar-correo}" method="post" class="mt-1"
+                                      onsubmit="return confirmarEnvioOficio(this);"
+                                      th:attr="data-oficio=${dto.oficio.folioOficio},data-correo=${dto.oficio.dependencia.correoContacto},data-destino=${dto.oficio.dependencia.nombre}">
+                                    <input type="hidden" name="dependenciaEnvio" th:value="${dto.codigoDependencia}">
+                                    <input type="hidden" name="oficioId" th:value="${dto.oficio.id}">
+                                    <input type="hidden" name="dependencia" th:value="${depFiltro}">
+                                    <input type="hidden" name="semaforo" th:value="${semaforoFiltro}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-envelope me-1"></i>Enviar por Gmail
+                                    </button>
+                                </form>
 
-                                    <!-- Modal Ver Documento / Formato Imprimible con Firma -->
-                                    <div class="modal fade text-start" th:id="'modalVerDoc-' + ${dto.oficio.id}" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog modal-lg">
-                                            <div class="modal-content">
-                                                <div class="modal-header card-header-tonala text-white">
-                                                    <h5 class="modal-title fs-6">
-                                                        <i class="bi bi-file-text me-2"></i>Oficio Oficial: <span th:text="${dto.oficio.folioOficio}"></span>
-                                                    </h5>
-                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                </div>
-                                                <div class="modal-body p-4 bg-light">
-                                                    <div th:id="'doc-print-' + ${dto.oficio.id}" class="border rounded p-4 bg-white shadow-sm">
-                                                        <!-- Encabezado Institucional Oficial para Impresión -->
-                                                        <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                                                            <img th:src="@{/images/escudo-tonala.png}" alt="Escudo de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
-                                                            <div class="text-end">
-                                                                <div class="fw-bold" style="color: #822828; font-size: 0.95rem;">GOBIERNO MUNICIPAL DE TONALÁ</div>
-                                                                <div class="small text-muted">DIRECCIÓN DE PADRÓN Y LICENCIAS</div>
-                                                                <div class="small fw-semibold text-secondary">Oficio Oficial de Trámite de Visto Bueno</div>
-                                                            </div>
-                                                            <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
+                                <!-- Modal Ver Documento / Formato Imprimible con Firma -->
+                                <div class="modal fade text-start" th:id="'modalVerDoc-' + ${dto.oficio.id}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog modal-lg">
+                                        <div class="modal-content">
+                                            <div class="modal-header card-header-tonala text-white">
+                                                <h5 class="modal-title fs-6">
+                                                    <i class="bi bi-file-text me-2"></i>Oficio Oficial: <span th:text="${dto.oficio.folioOficio}"></span>
+                                                </h5>
+                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body p-4 bg-light">
+                                                <div th:id="'doc-print-' + ${dto.oficio.id}" class="border rounded p-4 bg-white shadow-sm">
+                                                    <!-- Encabezado Institucional Oficial para Impresión -->
+                                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                                        <img th:src="@{/images/escudo-tonala.png}" alt="Escudo de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
+                                                        <div class="text-end">
+                                                            <div class="fw-bold" style="color: #822828; font-size: 0.95rem;">GOBIERNO MUNICIPAL DE TONALÁ</div>
+                                                            <div class="small text-muted">DIRECCIÓN DE PADRÓN Y LICENCIAS</div>
+                                                            <div class="small fw-semibold text-secondary">Oficio Oficial de Trámite de Visto Bueno</div>
                                                         </div>
-                                                        <!-- Ficha de Datos Oficiales -->
-                                                        <div class="row g-2 mb-3 small bg-light p-2 rounded border">
-                                                            <div class="col-sm-6">
-                                                                <strong>Folio de Oficio:</strong> <span class="fw-bold" style="color: #822828;" th:text="${dto.oficio.folioOficio}">OF-001</span>
-                                                            </div>
-                                                            <div class="col-sm-6">
-                                                                <strong>Folio de Solicitud:</strong> <span class="fw-bold text-dark" th:text="${dto.folioSolicitud}">SOL-001</span>
-                                                            </div>
-                                                            <div class="col-sm-6">
-                                                                <strong>Dependencia Destino:</strong> <span th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</span>
-                                                            </div>
-                                                            <div class="col-sm-6">
-                                                                <strong>Fecha Inicio de Cómputo:</strong> <span th:text="${dto.oficio.fechaInicioConteo != null ? #temporals.format(dto.oficio.fechaInicioConteo, 'dd/MM/yyyy') : 'N/A'}"></span>
-                                                            </div>
+                                                        <img th:src="@{/images/logo-tonala.png}" alt="Gobierno de Tonalá" style="width: 46px; height: 46px; object-fit: contain;">
+                                                    </div>
+                                                    <!-- Ficha de Datos Oficiales -->
+                                                    <div class="row g-2 mb-3 small bg-light p-2 rounded border">
+                                                        <div class="col-sm-6">
+                                                            <strong>Folio de Oficio:</strong> <span class="fw-bold" style="color: #822828;" th:text="${dto.oficio.folioOficio}">OF-001</span>
                                                         </div>
-                                                        <!-- Contenido del Documento -->
-                                                        <div class="p-3 my-3 bg-white" style="line-height: 1.6;" th:utext="${dto.oficio.contenidoDoc}">
-                                                            Contenido del documento...
+                                                        <div class="col-sm-6">
+                                                            <strong>Folio de Solicitud:</strong> <span class="fw-bold text-dark" th:text="${dto.folioSolicitud}">SOL-001</span>
                                                         </div>
-                                                        <!-- Firma Oficial del Director de Padrón y Licencias -->
-                                                        <div class="mt-4 pt-3 border-top text-center" style="max-width: 380px; margin: 0 auto;">
-                                                            <div th:if="${firmaActiva != false}" class="mb-2">
-                                                                <img th:src="@{/images/firma_director.png}" alt="Firma Digital Director" style="max-height: 70px; width: auto; display: block; margin: 0 auto;">
-                                                            </div>
-                                                            <div class="fw-bold text-dark text-uppercase small" th:text="${nombreDirector != null ? nombreDirector : 'Lic. Roberto Carlos Morales Gómez'}">
-                                                                Lic. Roberto Carlos Morales Gómez
-                                                            </div>
-                                                            <div class="small text-secondary" style="font-size: 0.78rem;" th:text="${cargoDirector != null ? cargoDirector : 'Director de Padrón, Licencias y Visto Bueno Municipal'}">
-                                                                Director de Padrón, Licencias y Visto Bueno Municipal
-                                                            </div>
-                                                            <div class="small text-muted" style="font-size: 0.72rem;">H. Ayuntamiento Constitucional de Tonalá, Jalisco</div>
+                                                        <div class="col-sm-6">
+                                                            <strong>Dependencia Destino:</strong> <span th:text="${dto.oficio.dependencia?.nombre ?: 'Sin dependencia'}">Ecología</span>
+                                                        </div>
+                                                        <div class="col-sm-6">
+                                                            <strong>Fecha Inicio de Cómputo:</strong> <span th:text="${dto.oficio.fechaInicioConteo != null ? #temporals.format(dto.oficio.fechaInicioConteo, 'dd/MM/yyyy') : 'N/A'}"></span>
                                                         </div>
                                                     </div>
+                                                    <!-- Contenido del Documento -->
+                                                    <div class="contenido-oficio p-3 my-3 bg-white" style="line-height: 1.6;" th:utext="${dto.oficio.contenidoDoc}">
+                                                        Contenido del documento...
+                                                    </div>
+                                                    <!-- Firma Oficial del Director de Padrón y Licencias -->
+                                                    <div class="firma-cedula mt-4 pt-3 border-top text-center" style="max-width: 380px; margin: 0 auto;">
+                                                        <div th:if="${firmaActiva != false}" class="mb-2">
+                                                            <img th:src="@{/images/firma_director.png}" alt="Firma Digital Director" style="max-height: 70px; width: auto; display: block; margin: 0 auto;">
+                                                        </div>
+                                                        <div class="fw-bold text-dark text-uppercase small" th:text="${nombreDirector != null ? nombreDirector : 'Lic. Roberto Carlos Morales Gómez'}">
+                                                            Lic. Roberto Carlos Morales Gómez
+                                                        </div>
+                                                        <div class="small text-secondary" style="font-size: 0.78rem;" th:text="${cargoDirector != null ? cargoDirector : 'Director de Padrón, Licencias y Visto Bueno Municipal'}">
+                                                            Director de Padrón, Licencias y Visto Bueno Municipal
+                                                        </div>
+                                                        <div class="small text-muted" style="font-size: 0.72rem;">H. Ayuntamiento Constitucional de Tonalá, Jalisco</div>
+                                                    </div>
                                                 </div>
-                                                <div class="modal-footer d-flex justify-content-between">
-                                                    <button type="button" class="btn btn-outline-dark btn-sm" th:attr="data-documento=|doc-print-${dto.oficio.id}|" onclick="imprimirOficio(this.dataset.documento)">
-                                                        <i class="bi bi-printer-fill me-1"></i> Imprimir Formato Oficial
-                                                    </button>
-                                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
-                                                </div>
+                                            </div>
+                                            <div class="modal-footer d-flex justify-content-between">
+                                                <button type="button" class="btn btn-outline-dark btn-sm" th:attr="data-documento=|doc-print-${dto.oficio.id}|" onclick="imprimirOficio(this.dataset.documento)">
+                                                    <i class="bi bi-printer-fill me-1"></i> Imprimir Formato Oficial
+                                                </button>
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
                                             </div>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <!-- Fin Modal Ver Documento -->
+                                <!-- Fin Modal Ver Documento -->
 
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-
+            <a th:if="${grupo.key != 'N/A'}" th:href="@{/solicitudes/detalle/{folio}(folio=${grupo.key})}"
+               class="d-inline-block small px-3 py-2">Ver expediente de la solicitud</a>
+        </details>
+    </section>
 </main>
 
 <!-- Pie de Página Unificado -->
@@ -390,43 +401,7 @@
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-<script>
-function imprimirOficio(elementId) {
-    const elemento = document.getElementById(elementId);
-    if (!elemento) return;
-    const ventanaImpresion = window.open('', '_blank', 'height=800,width=900');
-    ventanaImpresion.document.write('<!DOCTYPE html><html><head><title>Impresión de Oficio Oficial - Gobierno de Tonalá</title>');
-    ventanaImpresion.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">');
-    ventanaImpresion.document.write('<style>body{font-family: Arial, sans-serif; padding: 25px; color: #212529;} @media print { -webkit-print-color-adjust: exact; print-color-adjust: exact; .no-print { display: none !important; } }</style>');
-    ventanaImpresion.document.write('    <style>
-        .filtro-semaforo:hover, .filtro-semaforo:focus-visible { filter: brightness(.85); }
-        .filtro-semaforo[aria-current="true"] { outline: 2px solid #343a40; outline-offset: 2px; }
-    </style>
-</head><body>');
-    ventanaImpresion.document.write(elemento.innerHTML);
-    ventanaImpresion.document.write('    <script>
-        function confirmarEnvioOficio(formulario) {
-            const selector = formulario.querySelector('select[name="oficioId"]');
-            const opcion = selector?.selectedOptions[0];
-            const oficio = opcion?.textContent.trim() || formulario.dataset.oficio;
-            const destino = selector?.labels[0]?.textContent.trim() || formulario.dataset.destino;
-            const correo = opcion?.dataset.correo || formulario.dataset.correo;
-            if (!correo) {
-                alert('La dependencia no tiene un correo oficial configurado.');
-                return false;
-            }
-            return confirm(`¿Enviar ${oficio} a ${destino} (${correo}) por Gmail?`);
-        }
-    </script>
-</body></html>');
-    ventanaImpresion.document.close();
-    ventanaImpresion.focus();
-    setTimeout(() => {
-        ventanaImpresion.print();
-        ventanaImpresion.close();
-    }, 400);
-}
-</script>
+<script th:src="@{/js/imprimir-oficio.js}"></script>
     <script>
         function confirmarEnvioOficio(formulario) {
             const selector = formulario.querySelector('select[name="oficioId"]');

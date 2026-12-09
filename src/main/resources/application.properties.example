@@ -13,7 +13,7 @@ spring.datasource.password=${DB_PASSWORD:su_password_aqui}
 spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
 
 # Hibernate DDL: 'update' para auto-crear y sincronizar tablas sin borrar datos existentes
-spring.jpa.hibernate.ddl-auto=update
+spring.jpa.hibernate.ddl-auto=none
 spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect
 spring.jpa.show-sql=false
 spring.jpa.open-in-view=true

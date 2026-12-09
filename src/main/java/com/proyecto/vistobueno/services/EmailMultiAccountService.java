@@ -104,7 +104,7 @@ public class EmailMultiAccountService {
 
             try {
                 MimeMessage mimeMessage = sender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+                MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
                 helper.setFrom(cuentaRemitente, "Gobierno Municipal de Tonalá");
                 helper.setTo(destLimpio);
                 if (correoRespuesta != null) {

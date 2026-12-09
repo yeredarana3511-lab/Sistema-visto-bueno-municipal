@@ -2,6 +2,7 @@ package com.proyecto.vistobueno.entities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.springframework.web.util.HtmlUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -102,7 +103,10 @@ public class Oficio {
     }
 
     public String getContenidoDoc() {
-        return contenidoDoc;
+        if (contenidoDoc == null || folioOficio == null) {
+            return contenidoDoc;
+        }
+        return contenidoDoc.replace("{{FOLIO_OFICIO}}", HtmlUtils.htmlEscape(folioOficio));
     }
 
     public void setContenidoDoc(String contenidoDoc) {

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OcrServiceTest {
 
-    private final OcrService service = new OcrService();
+    private final OcrService service = new OcrService("uploads");
 
     @Test
     void extraeCamposSinConfundirEtiquetasNiDuplicarCodigoPostal() {
