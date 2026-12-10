@@ -3,3 +3,9 @@
 out/
 target/
 build/
+uploads/
+.env
+.env.local
+*.sql.gz
+*.dump
+application-local.properties

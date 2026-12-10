@@ -1,0 +1,31 @@
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: sistema_visto_bueno
+      MARIADB_USER: vistobueno
+      MARIADB_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Configura el archivo .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    env_file: .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/sistema_visto_bueno
+      SPRING_DATASOURCE_USERNAME: vistobueno
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - adjuntos:/app/uploads
+volumes:
+  mariadb:
+  adjuntos:

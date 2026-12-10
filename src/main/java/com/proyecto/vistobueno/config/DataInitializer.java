@@ -26,6 +26,13 @@ public class DataInitializer implements CommandLineRunner {
     private final UsuarioSistemaRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @org.springframework.beans.factory.annotation.Value("${APP_ADMIN_PASSWORD:}")
+    private String adminPassword;
+    @org.springframework.beans.factory.annotation.Value("${APP_ASISTENTE_PASSWORD:}")
+    private String asistentePassword;
+    @org.springframework.beans.factory.annotation.Value("${APP_SUPERVISOR_PASSWORD:}")
+    private String supervisorPassword;
+
     public DataInitializer(RolRepository rolRepository,
                            UsuarioSistemaRepository usuarioRepository,
                            PasswordEncoder passwordEncoder) {
@@ -85,7 +92,11 @@ public class DataInitializer implements CommandLineRunner {
 
     private void inicializarUsuariosPorDefecto() {
         if (usuarioRepository.count() == 0) {
-            log.info("Inicializando cuentas de usuario operativas por defecto con contraseñas seguras BCrypt...");
+            if (List.of(adminPassword, asistentePassword, supervisorPassword).stream()
+                    .anyMatch(password -> password.length() < 12)) {
+                throw new IllegalStateException("La base de datos está vacía. Configura APP_ADMIN_PASSWORD, "
+                        + "APP_ASISTENTE_PASSWORD y APP_SUPERVISOR_PASSWORD con al menos 12 caracteres cada una.");
+            }
 
             Rol adminRol = rolRepository.findAll().stream().filter(r -> "SUPER_ADMIN".equalsIgnoreCase(r.getClave())).findFirst().orElse(null);
             Rol secRol = rolRepository.findAll().stream().filter(r -> "SECRETARIA".equalsIgnoreCase(r.getClave())).findFirst().orElse(null);
@@ -97,7 +108,7 @@ public class DataInitializer implements CommandLineRunner {
                 admin.setNombre("Administrador");
                 admin.setApellidos("del Sistema");
                 admin.setCorreo("admin@municipio.gob.mx");
-                admin.setPassword(passwordEncoder.encode("admin123"));
+                admin.setPassword(passwordEncoder.encode(adminPassword));
                 admin.setRol(adminRol);
                 admin.setActivo(true);
 
@@ -106,7 +117,7 @@ public class DataInitializer implements CommandLineRunner {
                 sec.setNombre("Asistente administrativo");
                 sec.setApellidos("de Recepción");
                 sec.setCorreo("secretaria@municipio.gob.mx");
-                sec.setPassword(passwordEncoder.encode("secretaria123"));
+                sec.setPassword(passwordEncoder.encode(asistentePassword));
                 sec.setRol(secRol);
                 sec.setActivo(true);
 
@@ -115,12 +126,12 @@ public class DataInitializer implements CommandLineRunner {
                 sup.setNombre("Supervisor");
                 sup.setApellidos("de Dictámenes");
                 sup.setCorreo("supervisor@municipio.gob.mx");
-                sup.setPassword(passwordEncoder.encode("supervisor123"));
+                sup.setPassword(passwordEncoder.encode(supervisorPassword));
                 sup.setRol(supRol);
                 sup.setActivo(true);
 
                 usuarioRepository.saveAll(List.of(admin, sec, sup));
-                log.info("Usuarios por defecto creados: ADMIN01 (admin123), SEC01 (secretaria123), SUP01 (supervisor123).");
+                log.info("Usuarios iniciales creados: ADMIN01, SEC01 y SUP01.");
             }
         }
     }

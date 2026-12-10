@@ -37,6 +37,6 @@
 
 | Rol | Número de Empleado | Contraseña | Privilegios Principales |
 |---|---|---|---|
-| **Super Administrador** | `ADMIN01` | `admin123` | Mantenimiento técnico, gestión de usuarios, edición de roles y permisos, personalización de plantillas de dependencias y auditoría. |
-| **Secretaría / Operador (Cajero)** | `SEC01` | `secretaria123` | Carga de solicitudes, extracción OCR, validación y corrección de datos de establecimientos, generación y envío de oficios por Gmail. |
-| **Director / Supervisor** | `SUP01` | `supervisor123` | Revisión de expedientes de solicitudes con folio generado, dictamen de Visto Bueno Municipal (**Aprobar o Rechazar**) y seguimiento del semáforo. |
+| **Super Administrador** | `ADMIN01` | `APP_ADMIN_PASSWORD` | Mantenimiento técnico, gestión de usuarios, edición de roles y permisos, personalización de plantillas de dependencias y auditoría. |
+| **Secretaría / Operador (Cajero)** | `SEC01` | `APP_ASISTENTE_PASSWORD` | Carga de solicitudes, extracción OCR, validación y corrección de datos de establecimientos, generación y envío de oficios por Gmail. |
+| **Director / Supervisor** | `SUP01` | `APP_SUPERVISOR_PASSWORD` | Revisión de expedientes de solicitudes con folio generado, dictamen de Visto Bueno Municipal (**Aprobar o Rechazar**) y seguimiento del semáforo. |

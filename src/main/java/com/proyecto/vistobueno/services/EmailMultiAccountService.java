@@ -27,22 +27,22 @@ public class EmailMultiAccountService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailMultiAccountService.class);
 
-    @Value("${dependencias.ecologia.correo:ecologiatonala9@gmail.com}")
+    @Value("${dependencias.ecologia.correo:}")
     private String ecologiaCorreo;
 
-    @Value("${dependencias.ecologia.password:hfzwmwbqidjhlucq}")
+    @Value("${dependencias.ecologia.password:}")
     private String ecologiaPassword;
 
-    @Value("${dependencias.proteccion.correo:proteccionbomberos75@gmail.com}")
+    @Value("${dependencias.proteccion.correo:}")
     private String proteccionCorreo;
 
-    @Value("${dependencias.proteccion.password:vidfartvsbuftycm}")
+    @Value("${dependencias.proteccion.password:}")
     private String proteccionPassword;
 
-    @Value("${dependencias.inspeccion.correo:inspeccionreglamentos@gmail.com}")
+    @Value("${dependencias.inspeccion.correo:}")
     private String inspeccionCorreo;
 
-    @Value("${dependencias.inspeccion.password:dovrkzzzdeasawpa}")
+    @Value("${dependencias.inspeccion.password:}")
     private String inspeccionPassword;
 
     private final Map<String, JavaMailSenderImpl> senders = new LinkedHashMap<>();
@@ -50,16 +50,20 @@ public class EmailMultiAccountService {
 
     @PostConstruct
     public void init() {
-        senders.put(ecologiaCorreo.toLowerCase().trim(), crearSender(ecologiaCorreo, ecologiaPassword));
-        senders.put(proteccionCorreo.toLowerCase().trim(), crearSender(proteccionCorreo, proteccionPassword));
-        senders.put(inspeccionCorreo.toLowerCase().trim(), crearSender(inspeccionCorreo, inspeccionPassword));
-
-        ordenPrioridad.add(ecologiaCorreo.toLowerCase().trim());
-        ordenPrioridad.add(proteccionCorreo.toLowerCase().trim());
-        ordenPrioridad.add(inspeccionCorreo.toLowerCase().trim());
-
-        log.info("Servicio Multi-Cuenta de Gmail inicializado con 3 cuentas oficiales configuradas exitosamente.");
+        registrarCuenta(ecologiaCorreo, ecologiaPassword);
+        registrarCuenta(proteccionCorreo, proteccionPassword);
+        registrarCuenta(inspeccionCorreo, inspeccionPassword);
     }
+
+    private void registrarCuenta(String correo, String clave) {
+        if (correo.isBlank() || clave.isBlank()) {
+            return;
+        }
+        String cuenta = correo.trim().toLowerCase(Locale.ROOT);
+        senders.put(cuenta, crearSender(cuenta, clave));
+        ordenPrioridad.add(cuenta);
+    }
+
 
     private JavaMailSenderImpl crearSender(String username, String password) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();

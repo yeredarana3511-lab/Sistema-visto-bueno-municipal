@@ -32,7 +32,7 @@ public class ConfiguracionInstitucionalService {
         asegurarValor("director_nombre", "Lic. Roberto Carlos Morales Gómez");
         asegurarValor("director_cargo", "Director de Padrón, Licencias y Visto Bueno Municipal");
         asegurarValor("director_firma_ruta", "/images/firma_director.png");
-        asegurarValor("firma_activa", "true");
+        asegurarValor("firma_activa", "false");
     }
 
     private void asegurarValor(String clave, String valorPredeterminado) {
@@ -66,7 +66,7 @@ public class ConfiguracionInstitucionalService {
     public boolean isFirmaActiva() {
         return repository.findByClave("firma_activa")
                 .map(c -> Boolean.parseBoolean(c.getValor()))
-                .orElse(true);
+                .orElse(false);
     }
 
     @Transactional
